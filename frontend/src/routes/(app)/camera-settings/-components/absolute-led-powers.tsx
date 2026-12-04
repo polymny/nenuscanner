@@ -23,7 +23,8 @@ function AbsoluteLedPowerColumn({ index, power, disabled }: AbsoluteLedPowerColu
   const value = draft ?? power;
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    // Fixed width: otherwise each column is as wide as its value, and changing one shifts all the others.
+    <div className="flex w-10 flex-col items-center gap-2">
       <span className="text-sm font-medium text-gray-700">{index}</span>
       <div className="flex h-32 justify-center">
         <Slider
@@ -38,7 +39,7 @@ function AbsoluteLedPowerColumn({ index, power, disabled }: AbsoluteLedPowerColu
           onValueCommit={(v) => updateAbsoluteLedPower({ index, value: v[0] ?? 0 })}
         />
       </div>
-      <span className="text-xs text-gray-500">{value.toFixed(2)}</span>
+      <span className="text-xs text-gray-500 tabular-nums">{value.toFixed(2)}</span>
     </div>
   );
 }
