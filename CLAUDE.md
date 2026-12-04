@@ -20,7 +20,8 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     angle at shot time.
   - Rig state: LEDs report their brightness (`Leds.values()`); the turntable tracks `moving` and an `angle` counted
     from the turns made since the server started (no encoder). `/rig` serves the state and drives the rig directly
-    (rig panel on the camera page).
+    (rig panel on the camera page). LEDs are one, all or none, like in scenarios: switching one on switches the
+    others off.
   - Running acquisition: `acquisition_service.running_acquisition_id()`, in memory, set by the acquisition thread.
     Use it, not the RUNNING status in DB, to know whether the rig is busy: `/rig`, the inspect mode and the camera
     page lock themselves while it is set, and leaving a page must not switch the LEDs off. At startup, acquisitions

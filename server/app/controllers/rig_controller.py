@@ -44,12 +44,14 @@ class RigLedController(MethodView):
     @blp.arguments(RigLedUpdateSchema)
     @blp.response(204)
     def put(self, payload, index):
-        """Allume ou éteint la LED n° `index` (1..N), sans toucher aux autres."""
+        """Allume la LED n° `index` (1..N) seule, ou l'éteint."""
         _abort_if_acquisition_running()
         if not 1 <= index <= len(config.LEDS_UUIDS):
             abort(404, message='led-not-found')
         led = leds.get().get_by_uuid(int(config.LEDS_UUIDS[index - 1]))
         if payload['on']:
+            # One LED, all or none, like the scenarios: never a mix.
+            leds.get().off()
             led.on()
         else:
             led.off()

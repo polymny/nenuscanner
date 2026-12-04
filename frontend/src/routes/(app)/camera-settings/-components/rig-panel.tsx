@@ -41,6 +41,7 @@ const RigPanel = memo(function RigPanel({ isLocked }: RigPanelProps) {
   const isStepValid = Number.isInteger(step) && step >= 1 && step <= 360;
   const isMoving = isTurning || state?.turntable.moving === true;
   const isDisabled = !state || isLocked;
+  const litCount = state?.leds.filter((value) => value > 0).length ?? 0;
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -88,7 +89,8 @@ const RigPanel = memo(function RigPanel({ isLocked }: RigPanelProps) {
                   : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-100'
               )}
               key={index}
-              onClick={() => setLed({ index: index + 1, on: !isOn })}
+              // Only this LED on, unless it already is the only one lit: then off.
+              onClick={() => setLed({ index: index + 1, on: !(isOn && litCount === 1) })}
               style={ledPosition(index, state.leds.length)}
               title={label}
               type="button"
