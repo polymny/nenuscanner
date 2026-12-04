@@ -70,11 +70,14 @@ With `poetry install` in `server/`, the full app runs locally on dummy hardware 
   `ERR_MIN`/`ERR_MAX`); `TURN` while the driver is off → `ERR_ENA`. Avoid toggles (`FANX`, old `E`): their state cannot
   be read back. `turn()` powers driver and fan (100 %) on, waits for `MOV0`, then powers both off, because they vibrate
   during shots. The service holds the serial port: stop it before probing the plate by hand.
-- Second turntable (`Ft232hTurntable`, picked when `TURNTABLE_FTDI_URL` is set, not plugged yet): no firmware, the Pi
+- Second turntable (`Ft232hTurntable`, picked when `TURNTABLE_FTDI_URL` is set, in use since 2026-12-04, the Pi's
+  `config.py` keeps `TURNTABLE_SERIAL_PORT` too but the FT232H wins): no firmware, the Pi
   bit-bangs the stepper driver (6400 steps per turn, ramp) and sets the EMC2301 fan over an FT232H USB bridge
   (`pyftdi`). From Jérôme Briot's repo `github.com/JeromeBriot/nenu360-turntable-ft232h-python` (its TMP117
   temperature sensor is left out). `99-ft232h.rules` (copied into `/etc/udev/rules.d` on the Pi) gives the non-root
-  service access to it. Still to check once plugged: that a positive angle turns clockwise.
+  service access to it. It must be plugged in USB (serial `FT232H_MOTOR`), not on the old plate's serial port. A
+  positive angle turns clockwise seen from above (checked on 2026-12-04). The EMC2301 fan starts at 100 % on power-up
+  until the driver connects. The service holds the bridge: stop it before probing with pyftdi by hand.
 - Both plates report `connected` in `/rig/state` (rig panel: "Plateau non connecté"): the serial one from its last
   command, the FT232H one retries the USB bridge every 5 s while polled, so plugging it in is noticed.
 - Services: `systemctl --user {status,restart} nenuscanner|mediamtx`, logs with `journalctl --user -u <unit>`.
