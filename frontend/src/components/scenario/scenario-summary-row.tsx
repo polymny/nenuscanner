@@ -1,13 +1,13 @@
 import { Clapperboard } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import type { ScenarioCompatibility, ScenarioSummary } from '@/types/scenario.types';
+import type { CompatibilityFlags, ScenarioSummary } from '@/types/scenario.types';
 import ScenarioSummaryStats from '@/components/scenario/scenario-summary-stats';
 import ScenarioCompatibilityIndicators from '@/components/scenario/scenario-compatibility-indicators';
 import { cn } from '@/lib/utils';
 
 interface ScenarioSummaryRowProps {
   scenario: ScenarioSummary;
-  compatibility?: Omit<ScenarioCompatibility, 'id'>;
+  compatibility?: CompatibilityFlags;
   className?: string;
   interactive?: boolean;
 }

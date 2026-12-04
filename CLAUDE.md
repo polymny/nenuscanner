@@ -22,14 +22,23 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     from the turns made since the server started (no encoder). `/rig` serves the state and drives the rig directly
     (turntable and LED panels on the camera page). LEDs are one, all or none, like in scenarios: switching one on
     switches the others off.
+  - Value tables: what each driver can apply, one row per value with a `raw_value` that only the driver reads:
+    `shutter_speed_value`, `iso_value`, `aperture_value` (gphoto2 labels, read from the camera by `/camera/change`),
+    `led_power_value` (potentiometer position, `leds.Leds.power_values`, 256 invented positions until the digital
+    potentiometer arrives) and `turntable_increment` (motor steps, `turntable.Turntable.increments`, the divisors of
+    6400 steps), the last two seeded by `db_init` from the drivers. Rows are never deleted or changed (assumed fixed
+    for now). gphoto2 always runs with `LC_ALL=C` (its labels are translated) and is set by label
+    (`--set-config-value`): `--set-config iso=32` sets ISO 32, not choice 32.
   - Exposure model, the same for shutter speeds and LED powers: absolute values in the camera settings (camera page:
     `absolute_shutter_speed_value`, `absolute_led_power`, one row per LED, always) × relative values in the scenario
-    (`relative_shutter_speed_value`, `relative_led_power_value`). Camera settings are copied for each acquisition, so
-    it keeps its absolute values. What the hardware actually applied is stored per image
-    (`effective_shutter_speed_value`, `effective_led_power`) and is what the archive exports: the LED driver's
-    `set_power()` returns the applied power (full power on GPIO until the digital potentiometer arrives; the dummy
-    quantizes on 256 steps). "Toutes" and "Aucune" have fixed relative powers 1 and 0 and no absolute power (the
-    hardware cannot dim all LEDs).
+    (`relative_shutter_speed_value`, `relative_led_power_value`); the hardware gets the closest row of the value table
+    (`services/exposure_service.py`), stored per image (`effective_shutter_speed_value`, `effective_led_power_value`)
+    and exported by the archive. Camera settings are copied for each acquisition, so it keeps its absolute values.
+    "Toutes" and "Aucune" get powers 1 and 0 (the hardware cannot dim all LEDs). Until the potentiometer arrives,
+    `GpioLed` lights fully whatever the power: the stored power is the one asked. An automatic acquisition turns by the
+    increment closest to 360° / poses (`acquisition.effective_turntable_increment`: 7 poses turn by 45°, without
+    closing the turn). The calibration choice compares effective values: the calibration's images against what the
+    acquisition would get now.
   - Running acquisition: `acquisition_service.running_acquisition_id()`, in memory, set by the acquisition thread.
     Use it, not the RUNNING status in DB, to know whether the rig is busy: `/rig`, the inspect mode and the camera
     page lock themselves while it is set, and leaving a page must not switch the LEDs off. At startup, acquisitions

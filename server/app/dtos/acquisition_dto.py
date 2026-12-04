@@ -109,6 +109,24 @@ class CalibrationListQuerySchema(Schema):
     status = fields.String(load_default=None, allow_none=True, validate=validate.OneOf(ACQUISITION_STATUSES))
 
 
+class CalibrationCompatibilityQuerySchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+        ordered = True
+
+    scenarioId = fields.Integer(required=True)
+
+
+class CalibrationCompatibilitySchema(Schema):
+    class Meta:
+        ordered = True
+
+    id = fields.Integer(required=True)
+    sameLedPowers = fields.Boolean(required=True)
+    sameShutterSpeeds = fields.Boolean(required=True)
+    samePosesCount = fields.Boolean(required=True)
+
+
 class CalibrationCreateSchema(Schema):
     class Meta:
         unknown = EXCLUDE

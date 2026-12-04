@@ -39,7 +39,9 @@ const TurntablePanel = memo(function TurntablePanel({ isLocked }: TurntablePanel
         >
           <div className="bg-brand-600 absolute top-1 left-1/2 h-4 w-1 -translate-x-1/2 rounded-full" />
         </div>
-        <span className="text-2xl font-semibold text-gray-900">{state ? `${state.turntable.angle}°` : '–'}</span>
+        <span className="text-2xl font-semibold text-gray-900">
+          {state ? `${Math.round(state.turntable.angle * 100) / 100}°` : '–'}
+        </span>
         {state?.turntable.connected === false && !isMoving ? (
           // Turning stays possible: it retries the connection.
           <span className="text-xs font-medium text-red-600">Plateau non connecté</span>

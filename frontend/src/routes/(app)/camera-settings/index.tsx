@@ -38,6 +38,7 @@ function RouteComponent() {
     currentApertureValue: 0,
     currentIsoValue: 0,
     absoluteLedPowers: [],
+    ledPowerValues: [],
     currentShutterSpeedValue: 0,
     isoValues: [],
     shutterSpeedValues: [],
@@ -71,7 +72,11 @@ function RouteComponent() {
       <div className="mt-16 flex w-full flex-1 gap-6">
         <div className="flex w-1/2 flex-col gap-10 p-10">
           <TurntablePanel isLocked={isLocked} />
-          <LedsPanel absoluteLedPowers={settings.absoluteLedPowers} isLocked={isLocked} />
+          <LedsPanel
+            absoluteLedPowers={settings.absoluteLedPowers}
+            isLocked={isLocked}
+            ledPowerValues={settings.ledPowerValues}
+          />
         </div>
         <Separator orientation="vertical" />
 

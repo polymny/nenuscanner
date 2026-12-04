@@ -6,12 +6,11 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, joinedload
 
+from . import exposure_service
 from .sse_job_runner import JobCancelled, SseJobContext
-from ..constants.leds import LEDS_COUNT
-from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from ..models.acquisition import Acquisition, AcquisitionStatus
 from ..models.acquisition_image import AcquisitionImage
-from ..models.camera_settings import CameraSettings
+from ..models.led_power_value import LedPowerValue
 from ..models.scenario import Scenario, ScenarioLED, ScenarioShutterSpeed
 from ..paths import SERVER_ROOT
 from ... import camera, config, leds, turntable
@@ -28,7 +27,6 @@ class AcquisitionPaused(Exception):
 class _LedState:
     current_led_uuid: int | None = None
     all_leds: bool = False
-    applied_power: float = 0.0
 
 
 def _led_index_to_uuid(led_index: int) -> int:
@@ -37,16 +35,14 @@ def _led_index_to_uuid(led_index: int) -> int:
     return int(config.LEDS_UUIDS[led_index - 1])
 
 
-def _apply_led_value(
-    gpio_leds: leds.Leds, led: ScenarioLED, camera_settings: CameraSettings, state: _LedState
-) -> float:
+def _apply_led_value(gpio_leds: leds.Leds, led: ScenarioLED, power: LedPowerValue, state: _LedState) -> None:
     """
-    Applique la LED du scénario au matériel, avec un minimum de commutations, et renvoie la puissance appliquée.
+    Applique la LED du scénario au matériel, avec un minimum de commutations.
 
     `led_value` est soit :
     - 'NO_LED' (tout éteindre)
     - 'ALL_LEDS' (tout allumer)
-    - un index numérique '1'..'N' (index dans config.LEDS_UUIDS), à la puissance absolue × relative
+    - un index numérique '1'..'N' (index dans config.LEDS_UUIDS), à la puissance `power`
     """
     led_value = led.led_value
     if led_value == 'NO_LED':
@@ -54,17 +50,14 @@ def _apply_led_value(
             gpio_leds.off()
             state.current_led_uuid = None
             state.all_leds = False
-        state.applied_power = 0.0
-        return state.applied_power
+        return
 
     if led_value == 'ALL_LEDS':
-        # The hardware cannot dim all LEDs at once.
         if not state.all_leds:
             gpio_leds.on()
             state.current_led_uuid = None
             state.all_leds = True
-        state.applied_power = 1.0
-        return state.applied_power
+        return
 
     next_led_uuid = _led_index_to_uuid(int(led_value))
 
@@ -75,10 +68,8 @@ def _apply_led_value(
     if next_led_uuid != state.current_led_uuid:
         if state.current_led_uuid is not None:
             gpio_leds.get_by_uuid(state.current_led_uuid).off()
-        requested = camera_settings.absolute_led_power(int(led_value)) * float(led.relative_led_power_value.value)
-        state.applied_power = gpio_leds.get_by_uuid(next_led_uuid).set_power(requested)
+        gpio_leds.get_by_uuid(next_led_uuid).set_power(power.raw_value)
         state.current_led_uuid = next_led_uuid
-    return state.applied_power
 
 
 @dataclass(frozen=True)
@@ -172,12 +163,6 @@ def _pause(
     raise AcquisitionPaused()
 
 
-def _pose_step_degrees(pose_index: int, poses_count: int) -> int:
-    """Integer rotation from pose `pose_index` (1-based) to the next one, rounded on the cumulative angle so that the
-    steps add up to exactly 360° (7 poses: 51 or 52°, instead of 7 × 51 = 357°)."""
-    return round(pose_index * 360 / poses_count) - round((pose_index - 1) * 360 / poses_count)
-
-
 def _is_end_of_pose_block(step: ScenarioCaptureStep) -> bool:
     if not step.has_multiple_poses or step.pose_index >= step.pose_total:
         return False
@@ -234,6 +219,9 @@ def execute_scenario(
     led_state = _LedState()
     gpio_leds.off()
     plate = turntable.get()
+    cam = acquisition.camera_settings
+    if acquisition.automatic_pose_change and scenario.poses_count > 1:
+        acquisition.effective_turntable_increment = exposure_service.turntable_increment(session, scenario.poses_count)
 
     # TODO : déclenchement autofocus temporaire au démarrage de l'acquisition
     # gpio_leds.on()
@@ -246,31 +234,20 @@ def execute_scenario(
         if context.is_pause_requested():
             _pause(context, session, acquisition, gpio_leds, next_step_index=step.step_index)
 
-        led_power = _apply_led_value(gpio_leds, step.led, acquisition.camera_settings, led_state)
+        led_power = exposure_service.led_power(session, cam, step.led)
+        shutter_speed = exposure_service.shutter_speed(session, cam, step.led, step.shutter_speed)
+        _apply_led_value(gpio_leds, step.led, led_power, led_state)
 
         base = f'image-r{step.pose_index}-l{step.led.id}-s{step.shutter_speed.id}-{step.step_index:04d}'
         preview_relative_path = image_relative_path(acquisition_id, f'{base}.jpg')
         raw_relative_path = image_relative_path(acquisition_id, f'{base}.{camera.get().raw_extension}')
 
-        cam = acquisition.camera_settings
-        effective_shutter_speed = float(cam.absolute_shutter_speed_value.value) * float(
-            step.shutter_speed.relative_shutter_speed_value.value
-        )
-        # TODO : correction temporaire pour ALL_LEDS
-        if step.led.led_value == 'ALL_LEDS':
-            effective_shutter_speed /= LEDS_COUNT
-
         camera.get().capture(
             str(SERVER_ROOT / raw_relative_path),
             str(SERVER_ROOT / preview_relative_path),
-            shutterspeed=effective_shutter_speed,
-            iso=float(cam.iso_value.value),
-            aperture=float(cam.aperture_value.value),
-        )
-
-        nearest_shutter = min(
-            session.query(AbsoluteShutterSpeedValue).all(),
-            key=lambda row: abs(float(row.value) - effective_shutter_speed),
+            shutterspeed=shutter_speed.raw_value,
+            iso=cam.iso_value.raw_value,
+            aperture=cam.aperture_value.raw_value,
         )
 
         image = AcquisitionImage(
@@ -280,8 +257,8 @@ def execute_scenario(
             pose_index=step.pose_index,
             scenario_shutter_speed_id=step.shutter_speed.id,
             scenario_led_id=step.led.id,
-            effective_shutter_speed_value_id=nearest_shutter.id,
-            effective_led_power=led_power,
+            effective_shutter_speed_value=shutter_speed,
+            effective_led_power_value=led_power,
         )
         session.add(image)
         session.flush()
@@ -300,7 +277,7 @@ def execute_scenario(
             _pause(context, session, acquisition, gpio_leds, next_step_index=step.step_index + 1)
 
         if _is_end_of_pose_block(step) and acquisition.automatic_pose_change:
-            plate.turn(_pose_step_degrees(step.pose_index, scenario.poses_count))
+            plate.turn_increment(acquisition.effective_turntable_increment.raw_value)
             # Lets the plate and the artifact stop swinging before the next shot. None after the last pose: the plate
             # only goes back to its start.
             if step is not steps_to_run[-1]:

@@ -5,9 +5,15 @@ from gpiozero import PWMLED
 from . import config
 
 GPIO_LED_MAX_PWM_VALUE = 1
+# Highest position of the digital potentiometer that will dim the LEDs (256 positions: a guess until it arrives).
+POTENTIOMETER_MAX = 255
 
 
 class Leds:
+    def power_values(self) -> list[tuple[float, int]]:
+        """Powers the driver can apply: (power in [0, 1], raw value given back to `set_power`)."""
+        return [(raw / POTENTIOMETER_MAX, raw) for raw in range(POTENTIOMETER_MAX + 1)]
+
     def on(self):
         pass
 
@@ -39,11 +45,13 @@ class GpioLed:
     def off(self):
         self.set_value(0)
 
-    def set_power(self, power: float) -> float:
-        """Lights the LED at `power` in [0, 1] and returns the power actually applied, which images record."""
+    def set_power(self, raw_value: int) -> None:
+        """Lights the LED at a power of `Leds.power_values`."""
         # No dimming hardware until the digital potentiometer arrives: any power lights the LED fully.
-        self.on()
-        return 1.0
+        if raw_value > 0:
+            self.on()
+        else:
+            self.off()
 
     def __str__(self):
         return f'LED{self.gpio_pin:02}'
@@ -84,10 +92,8 @@ class DummyLed:
     def off(self):
         self.value = 0
 
-    def set_power(self, power: float) -> float:
-        # Mimics the expected digital potentiometer (256 steps), so that applied powers differ from requested ones.
-        self.value = round(power * 255) / 255
-        return self.value
+    def set_power(self, raw_value: int) -> None:
+        self.value = raw_value / POTENTIOMETER_MAX
 
     def __str__(self):
         return f'LED{self.gpio_pin:02}'

@@ -1,10 +1,16 @@
 import { Hourglass, RotateCw } from 'lucide-react';
-import type { ScenarioCompatibility } from '@/types/scenario.types';
+import type { CompatibilityFlags, ScenarioCompatibility } from '@/types/scenario.types';
 import { ScenarioLedIcon } from '@/components/scenario/scenario-led-icon';
 import { cn } from '@/lib/utils';
 
+export const scenarioCompatibilityFlags = (compatibility: ScenarioCompatibility): CompatibilityFlags => ({
+  sameLedPowers: compatibility.sameRelativeLedPowerValues,
+  sameShutterSpeeds: compatibility.sameShutterSpeeds,
+  samePosesCount: compatibility.samePosesCount,
+});
+
 interface ScenarioCompatibilityIndicatorsProps {
-  compatibility: Omit<ScenarioCompatibility, 'id'>;
+  compatibility: CompatibilityFlags;
   className?: string;
 }
 
@@ -34,7 +40,7 @@ export default function ScenarioCompatibilityIndicators({
 }: ScenarioCompatibilityIndicatorsProps) {
   return (
     <div className={cn('flex items-center gap-0.5', className)}>
-      <CompatibilityIndicator matches={compatibility.sameRelativeLedPowerValues} title="Mêmes puissances de LED">
+      <CompatibilityIndicator matches={compatibility.sameLedPowers} title="Mêmes puissances de LED">
         <ScenarioLedIcon ledValue="1" />
       </CompatibilityIndicator>
       <CompatibilityIndicator matches={compatibility.sameShutterSpeeds} title="Mêmes temps de pose">

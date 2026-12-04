@@ -5,9 +5,12 @@ import type { Dispatch } from 'react';
 
 import type { CreateAcquisitionStep } from '@/components/acquisition/create-acquisition-form/create-acquisition.types';
 import type { CreateAcquisitionPayload } from '@/schemas/acquisition.schemas';
-import type { ScenarioCompatibility } from '@/types/scenario.types';
-import { toAbsoluteImageUrl, useGetCalibrations } from '@/api/queries/acquisition.queries';
-import { useGetCompatibleScenarios } from '@/api/queries/scenario.queries';
+import type { CompatibilityFlags } from '@/types/scenario.types';
+import {
+  toAbsoluteImageUrl,
+  useGetCalibrations,
+  useGetCalibrationsCompatibility,
+} from '@/api/queries/acquisition.queries';
 import { ComponentCardSkeleton } from '@/components/component-card';
 import { FlatRadioGroupItem, RadioGroup } from '@/components/ui/radio-group';
 import { Button } from '@/components/ui/button';
@@ -21,18 +24,9 @@ import { cn, formatDateFr } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 
-export interface CompatibilityCriteria {
-  sameRelativeLedPowerValues: boolean;
-  sameShutterSpeeds: boolean;
-  samePosesCount: boolean;
-}
-
-export function matchesCompatibilityCriteria(
-  compatibility: ScenarioCompatibility,
-  criteria: CompatibilityCriteria
-): boolean {
+export function matchesCompatibilityCriteria(compatibility: CompatibilityFlags, criteria: CompatibilityFlags): boolean {
   return (
-    (!criteria.sameRelativeLedPowerValues || compatibility.sameRelativeLedPowerValues) &&
+    (!criteria.sameLedPowers || compatibility.sameLedPowers) &&
     (!criteria.sameShutterSpeeds || compatibility.sameShutterSpeeds) &&
     (!criteria.samePosesCount || compatibility.samePosesCount)
   );
@@ -47,16 +41,17 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
   const form = useFormContext<CreateAcquisitionPayload>();
   const selectedScenarioId = form.watch('scenarioId');
 
-  const [compatibilityCriteria, setCompatibilityCriteria] = useState<CompatibilityCriteria>({
-    sameRelativeLedPowerValues: true,
+  const [compatibilityCriteria, setCompatibilityCriteria] = useState<CompatibilityFlags>({
+    sameLedPowers: true,
     sameShutterSpeeds: true,
     samePosesCount: true,
   });
 
-  const { data: compatibleScenarios = [] } = useGetCompatibleScenarios(selectedScenarioId ?? 0, !!selectedScenarioId);
-  const compatibilityByScenarioId = useMemo(
-    () => new Map(compatibleScenarios.map((compatibility) => [compatibility.id, compatibility])),
-    [compatibleScenarios]
+  // Effective values: what the calibration's images got against what this acquisition would get now.
+  const { data: calibrationsCompatibility = [] } = useGetCalibrationsCompatibility(selectedScenarioId);
+  const compatibilityByCalibrationId = useMemo(
+    () => new Map(calibrationsCompatibility.map((compatibility) => [compatibility.id, compatibility])),
+    [calibrationsCompatibility]
   );
 
   const { data: calibrations = [], isPending: isLoadingCalibrations } = useGetCalibrations({
@@ -67,14 +62,11 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
     if (!selectedScenarioId) return [];
 
     return calibrations.filter((calibration) => {
-      if (calibration.scenario.id === selectedScenarioId) return true;
-
-      const compatibility = compatibilityByScenarioId.get(calibration.scenario.id);
-      if (!compatibility) return false;
-
-      return matchesCompatibilityCriteria(compatibility, compatibilityCriteria);
+      // Missing: not the same LEDs.
+      const compatibility = compatibilityByCalibrationId.get(calibration.id);
+      return compatibility !== undefined && matchesCompatibilityCriteria(compatibility, compatibilityCriteria);
     });
-  }, [calibrations, compatibilityByScenarioId, compatibilityCriteria, selectedScenarioId]);
+  }, [calibrations, compatibilityByCalibrationId, compatibilityCriteria, selectedScenarioId]);
 
   const showSkeleton = useMinimumLoadingDuration(isLoadingCalibrations);
 
@@ -101,10 +93,10 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
             </div>
             <div className="flex w-full flex-row items-center gap-2">
               <Switch
-                checked={compatibilityCriteria.sameRelativeLedPowerValues}
+                checked={compatibilityCriteria.sameLedPowers}
                 className="data-[state=checked]:bg-success-500"
                 onCheckedChange={(checked) => {
-                  setCompatibilityCriteria((current) => ({ ...current, sameRelativeLedPowerValues: checked }));
+                  setCompatibilityCriteria((current) => ({ ...current, sameLedPowers: checked }));
                 }}
               />
               <span className="inline-flex items-center gap-1 text-sm font-medium text-gray-700">
@@ -164,14 +156,7 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
                   <FormControl>
                     <RadioGroup className="h-max grid-cols-2 gap-5" value={field.value?.toString() ?? ''}>
                       {filteredCalibrations.map((calibration) => {
-                        const isExactMatch = calibration.scenario.id === selectedScenarioId;
-                        const compatibility = isExactMatch
-                          ? { sameRelativeLedPowerValues: true, sameShutterSpeeds: true, samePosesCount: true }
-                          : (compatibilityByScenarioId.get(calibration.scenario.id) ?? {
-                              sameRelativeLedPowerValues: false,
-                              sameShutterSpeeds: false,
-                              samePosesCount: false,
-                            });
+                        const compatibility = compatibilityByCalibrationId.get(calibration.id);
 
                         return (
                           <FlatRadioGroupItem
@@ -188,7 +173,7 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
                           >
                             <div className="flex w-full items-center gap-3">
                               <div className="flex w-full flex-col gap-1">
-                                <ScenarioCompatibilityIndicators compatibility={compatibility} />
+                                {compatibility && <ScenarioCompatibilityIndicators compatibility={compatibility} />}
                                 <span className="truncate text-sm font-semibold text-gray-900" title={calibration.name}>
                                   {calibration.name}
                                 </span>

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from sqlalchemy import CheckConstraint, Float, ForeignKey, Integer, String
+from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from .acquisition import Acquisition
+from .led_power_value import LedPowerValue
 from .scenario import ScenarioLED, ScenarioShutterSpeed
+from .shutter_speed_value import ShutterSpeedValue
 from ...db import Base
 
 
@@ -32,19 +33,22 @@ class AcquisitionImage(Base):
         index=True,
     )
     effective_shutter_speed_value_id: Mapped[int] = mapped_column(
-        ForeignKey('absolute_shutter_speed_value.id', ondelete='RESTRICT'),
+        ForeignKey('shutter_speed_value.id', ondelete='RESTRICT'),
         nullable=False,
         index=True,
     )
-    # Power applied by the LED driver (absolute × relative, quantized by the hardware); 0 for NO_LED, 1 for ALL_LEDS.
-    effective_led_power: Mapped[float] = mapped_column(
-        Float, CheckConstraint('effective_led_power >= 0 AND effective_led_power <= 1'), nullable=False
+    # Power applied by the LED driver: the one closest to absolute × relative; 0 for NO_LED, 1 for ALL_LEDS.
+    effective_led_power_value_id: Mapped[int] = mapped_column(
+        ForeignKey('led_power_value.id', ondelete='RESTRICT'),
+        nullable=False,
+        index=True,
     )
 
     acquisition: Mapped[Acquisition] = relationship(back_populates='images')
     scenario_shutter_speed: Mapped[ScenarioShutterSpeed | None] = relationship()
     scenario_led: Mapped[ScenarioLED | None] = relationship()
-    effective_shutter_speed_value: Mapped[AbsoluteShutterSpeedValue] = relationship()
+    effective_shutter_speed_value: Mapped[ShutterSpeedValue] = relationship()
+    effective_led_power_value: Mapped[LedPowerValue] = relationship()
 
     def __repr__(self) -> str:
         return (

@@ -20,9 +20,23 @@ export interface Scenario extends ScenarioSummary {
   updatedAt: string;
 }
 
+/** Compares two scenarios: their relative values. */
 export interface ScenarioCompatibility {
   id: number;
   sameRelativeLedPowerValues: boolean;
   sameShutterSpeeds: boolean;
   samePosesCount: boolean;
+}
+
+/** What the compatibility indicators show. */
+export interface CompatibilityFlags {
+  sameLedPowers: boolean;
+  sameShutterSpeeds: boolean;
+  samePosesCount: boolean;
+}
+
+/** Compares a calibration with an acquisition started now: the effective values of its images with the ones the
+ * acquisition would get from the current camera settings. */
+export interface CalibrationCompatibility extends CompatibilityFlags {
+  id: number;
 }

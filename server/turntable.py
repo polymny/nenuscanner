@@ -29,15 +29,29 @@ DEFAULT_FAN_SPEED = 100
 
 class Turntable:
     # No encoder: the angle is counted from the turns made since the service started, in [0, 360).
-    angle = 0
+    angle: float = 0
     moving = False
     # Whether the last exchange with the plate succeeded.
     connected = True
+    # Smallest rotation the plate makes, as a fraction of a turn.
+    steps_per_turn = 360
+
+    def increments(self) -> list[tuple[float, str]]:
+        """Rotations the plate makes exactly, a whole number of them making a full turn: (degrees, raw value given
+        back to `turn_increment`, here a number of steps)."""
+        return [
+            (360 * steps / self.steps_per_turn, str(steps))
+            for steps in range(1, self.steps_per_turn + 1)
+            if self.steps_per_turn % steps == 0
+        ]
+
+    def turn_increment(self, raw_value: str) -> None:
+        self.turn(int(raw_value) * 360 / self.steps_per_turn)
 
     def power_off(self) -> None:
         pass
 
-    def turn(self, degrees: int) -> None:
+    def turn(self, degrees: float) -> None:
         self.moving = True
         try:
             self._turn(degrees)
@@ -45,7 +59,7 @@ class Turntable:
         finally:
             self.moving = False
 
-    def _turn(self, degrees: int) -> None:
+    def _turn(self, degrees: float) -> None:
         pass
 
     def close(self) -> None:
@@ -53,11 +67,14 @@ class Turntable:
 
 
 class DummyTurntable(Turntable):
+    # Like the FT232H plate.
+    steps_per_turn = 6400
+
     def power_off(self) -> None:
         logger.info('DummyTurntable: DRV0, FAN0')
 
-    def _turn(self, degrees: int) -> None:
-        logger.info('DummyTurntable: TURN%d', degrees)
+    def _turn(self, degrees: float) -> None:
+        logger.info('DummyTurntable: TURN%g', degrees)
         # Same speed as the real plate (SPEED5, i.e. 30 degrees per second).
         time.sleep(abs(degrees) / 30)
 
@@ -111,14 +128,14 @@ class SerialTurntable(Turntable):
         with self._lock:
             self._set_power(False)
 
-    def _turn(self, degrees: int) -> None:
+    def _turn(self, degrees: float) -> None:
         """Rotates and waits for the end of the move, then powers the driver and fan off: they vibrate, and nothing
         must move during shots."""
         with self._lock:
             self._set_power(True)
             try:
                 # Not retried: if the OK got lost, a retry would turn the plate twice.
-                response = self._send(f'TURN{degrees}')
+                response = self._send(f'TURN{round(degrees)}')
                 if response != 'OK':
                     self.connected = response is not None
                     raise RuntimeError(f'turntable-turn-failed:{response}')
@@ -155,6 +172,8 @@ EMC2301_RPM_MODE = 0x80
 
 
 class Ft232hTurntable(Turntable):
+    steps_per_turn = FT232H_STEPS_PER_TURN
+
     def __init__(self, url: str):
         self._url = url
         self._lock = threading.Lock()
@@ -251,7 +270,7 @@ class Ft232hTurntable(Turntable):
             distance_to_end = min(i, steps - 1 - i)
             yield delay if distance_to_end >= ramp else delay * ramp / min(FT232H_RAMP_START + distance_to_end, ramp)
 
-    def _turn(self, degrees: int) -> None:
+    def _turn(self, degrees: float) -> None:
         with self._lock:
             if self._i2c is None:
                 self._connect()

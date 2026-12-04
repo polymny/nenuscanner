@@ -1,5 +1,9 @@
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
+from . import exposure_service
+from .camera_settings_service import get_current_camera_settings
+from ..models.acquisition import Acquisition
 from ..models.scenario import (
     Scenario,
     ScenarioLED,
@@ -100,3 +104,31 @@ def duplicate_scenario(source: Scenario, new_name: str) -> Scenario:
 
     duplicated.updated_at = func.now()
     return duplicated
+
+
+def calibrations_compatibility(session: Session, scenario: Scenario, calibrations: list[Acquisition]) -> list[dict]:
+    """How each calibration with the same LEDs as `scenario` matches an acquisition of it started now: same effective
+    LED powers and shutter speeds as its images (per LED: shutter speeds depend on it), same number of poses."""
+    current = get_current_camera_settings(session)
+    led_powers = {(led.led_value, exposure_service.led_power(session, current, led).id) for led in scenario.leds}
+    shutter_speeds = {
+        (led.led_value, exposure_service.shutter_speed(session, current, led, shutter_speed).id)
+        for led in scenario.leds
+        for shutter_speed in scenario.shutter_speeds
+    }
+    result = []
+    for calibration in calibrations:
+        if not scenarios_have_same_led_values(scenario, calibration.scenario):
+            continue
+        images = [image for image in calibration.images if image.scenario_led is not None]
+        result.append(
+            {
+                'id': calibration.id,
+                'sameLedPowers': led_powers
+                == {(image.scenario_led.led_value, image.effective_led_power_value_id) for image in images},
+                'sameShutterSpeeds': shutter_speeds
+                == {(image.scenario_led.led_value, image.effective_shutter_speed_value_id) for image in images},
+                'samePosesCount': calibration.scenario.poses_count == scenario.poses_count,
+            }
+        )
+    return result

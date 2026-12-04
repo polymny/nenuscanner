@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import DialogBackButton from '@/components/ui/dialog-back-button';
 import ScenarioSummaryRow from '@/components/scenario/scenario-summary-row';
+import { scenarioCompatibilityFlags } from '@/components/scenario/scenario-compatibility-indicators';
 import { useMinimumLoadingDuration } from '@/hooks/use-minimum-loading-duration';
 
 interface SelectAcquisitionScenarioProps {
@@ -104,18 +105,13 @@ const SelectAcquisitionScenario = ({
                               className="min-w-0 flex-1"
                               compatibility={
                                 isCalibration
-                                  ? (compatibility ??
-                                    (isSelected
-                                      ? {
-                                          sameRelativeLedPowerValues: true,
-                                          sameShutterSpeeds: true,
-                                          samePosesCount: true,
-                                        }
-                                      : {
-                                          sameRelativeLedPowerValues: false,
-                                          sameShutterSpeeds: false,
-                                          samePosesCount: false,
-                                        }))
+                                  ? compatibility
+                                    ? scenarioCompatibilityFlags(compatibility)
+                                    : {
+                                        sameLedPowers: isSelected,
+                                        sameShutterSpeeds: isSelected,
+                                        samePosesCount: isSelected,
+                                      }
                                   : undefined
                               }
                               interactive={false}

@@ -12,6 +12,8 @@ from ..dtos.acquisition_dto import (
     AcquisitionReadSchema,
     AcquisitionRunCancelSchema,
     AcquisitionRunStartSchema,
+    CalibrationCompatibilityQuerySchema,
+    CalibrationCompatibilitySchema,
     CalibrationCreateSchema,
     CalibrationListQuerySchema,
 )
@@ -38,7 +40,7 @@ from ..services.acquisition_service import (
 from ..services.camera_settings_service import snapshot_current_camera_settings
 from ..services.profile_service import get_first_active_profile
 from ..services.rig_configuration_service import get_last_rig_configuration
-from ..services.scenario_service import scenario_summary_dto
+from ..services.scenario_service import calibrations_compatibility, scenario_summary_dto
 from ..services.sse_job_runner import sse_job_registry
 from ...db import db_session
 
@@ -198,6 +200,31 @@ class AcquisitionController(MethodView):
         db_session.commit()
 
         return {'id': acquisition.id}
+
+
+@blp.route('/calibrations/compatibility')
+class CalibrationCompatibilityController(MethodView):
+    @blp.arguments(CalibrationCompatibilityQuerySchema, location='query')
+    @blp.response(200, CalibrationCompatibilitySchema(many=True))
+    def get(self, query_args):
+        """Compatibilité des étalonnages terminés du banc actuel avec une acquisition du scénario lancée maintenant."""
+        scenario = db_session.get(Scenario, query_args['scenarioId'])
+        if scenario is None:
+            abort(404, message='scenario-not-found')
+        calibrations = (
+            db_session.query(Acquisition)
+            .options(*acquisition_images_load_options(), joinedload(Acquisition.scenario))
+            .filter(
+                Acquisition.is_calibration.is_(True),
+                Acquisition.status == AcquisitionStatus.COMPLETED,
+                Acquisition.rig_configuration_id == get_last_rig_configuration(db_session).id,
+            )
+            .all()
+        )
+        try:
+            return calibrations_compatibility(db_session, scenario, calibrations)
+        except ValueError as error:
+            abort(400, message=str(error))
 
 
 @blp.route('/calibrations')

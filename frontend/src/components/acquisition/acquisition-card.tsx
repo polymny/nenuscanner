@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn, formatDateFr, formatSizeGb, pluralize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import ScenarioSummaryRow from '@/components/scenario/scenario-summary-row';
+import { scenarioCompatibilityFlags } from '@/components/scenario/scenario-compatibility-indicators';
 import SelectableCard, { CardThumbnail } from '@/components/selectable-card';
 
 interface AcquisitionCardProps {
@@ -154,7 +155,7 @@ export default function AcquisitionCard({
               {otherScenarios.map((scenario) => (
                 <ScenarioSummaryRow
                   className="cursor-pointer"
-                  compatibility={compatibilityById.get(scenario.id)}
+                  compatibility={scenarioCompatibilityFlags(compatibilityById.get(scenario.id)!)}
                   key={scenario.id}
                   scenario={scenario}
                 />

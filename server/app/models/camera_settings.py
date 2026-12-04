@@ -6,9 +6,9 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .absolute_led_power import AbsoluteLedPower
-from .absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from .aperture_value import ApertureValue
 from .iso_value import IsoValue
+from .shutter_speed_value import ShutterSpeedValue
 from ...db import Base
 
 
@@ -28,7 +28,7 @@ class CameraSettings(Base):
         index=True,
     )
     absolute_shutter_speed_value_id: Mapped[int] = mapped_column(
-        ForeignKey('absolute_shutter_speed_value.id', ondelete='RESTRICT'),
+        ForeignKey('shutter_speed_value.id', ondelete='RESTRICT'),
         nullable=False,
         index=True,
     )
@@ -50,7 +50,7 @@ class CameraSettings(Base):
 
     aperture_value: Mapped[ApertureValue] = relationship(foreign_keys=[aperture_value_id], lazy='joined')
     iso_value: Mapped[IsoValue] = relationship(foreign_keys=[iso_value_id], lazy='joined')
-    absolute_shutter_speed_value: Mapped[AbsoluteShutterSpeedValue] = relationship(
+    absolute_shutter_speed_value: Mapped[ShutterSpeedValue] = relationship(
         foreign_keys=[absolute_shutter_speed_value_id],
         lazy='joined',
     )
@@ -63,7 +63,7 @@ class CameraSettings(Base):
 
     def absolute_led_power(self, led_index: int) -> float:
         """Absolute power of LED `led_index` (1..N)."""
-        return next(power.value for power in self.absolute_led_powers if power.led_index == led_index)
+        return next(power.led_power_value.value for power in self.absolute_led_powers if power.led_index == led_index)
 
     def __repr__(self) -> str:
         return (

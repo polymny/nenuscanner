@@ -8,18 +8,17 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 
-const POWER_STEP = 0.05;
-
 interface LedColumnProps {
   index: number;
   power: number;
+  powerValues: Array<number>;
   isOn: boolean;
   disabled: boolean;
   onToggle: () => void;
 }
 
-function LedColumn({ index, power, isOn, disabled, onToggle }: LedColumnProps) {
-  // Local while dragging, saved on release.
+function LedColumn({ index, power, powerValues, isOn, disabled, onToggle }: LedColumnProps) {
+  // The slider moves along the powers the driver offers. Local while dragging, saved on release.
   const [draft, setDraft] = useState<number | null>(null);
   const { mutate: updateAbsoluteLedPower } = useUpdateAbsoluteLedPower({
     onError: () => {
@@ -27,7 +26,8 @@ function LedColumn({ index, power, isOn, disabled, onToggle }: LedColumnProps) {
     },
     onSettled: () => setDraft(null),
   });
-  const value = draft ?? power;
+  const position = draft ?? Math.max(0, powerValues.indexOf(power));
+  const value = powerValues[position] ?? power;
   const label = `LED ${index} : ${isOn ? 'allumée' : 'éteinte'}`;
 
   return (
@@ -38,13 +38,13 @@ function LedColumn({ index, power, isOn, disabled, onToggle }: LedColumnProps) {
         <Slider
           aria-label={`Puissance absolue de la LED ${index}`}
           disabled={disabled}
-          max={1}
+          max={Math.max(0, powerValues.length - 1)}
           min={0}
           orientation="vertical"
-          step={POWER_STEP}
-          value={[value]}
+          step={1}
+          value={[position]}
           onValueChange={(v) => setDraft(v[0] ?? 0)}
-          onValueCommit={(v) => updateAbsoluteLedPower({ index, value: v[0] ?? 0 })}
+          onValueCommit={(v) => updateAbsoluteLedPower({ index, value: powerValues[v[0] ?? 0] ?? 0 })}
         />
       </div>
       <span className="text-xs text-gray-500 tabular-nums">{value.toFixed(2)}</span>
@@ -70,12 +70,13 @@ function LedColumn({ index, power, isOn, disabled, onToggle }: LedColumnProps) {
 
 interface LedsPanelProps {
   absoluteLedPowers: Array<number>;
+  ledPowerValues: Array<number>;
   isLocked: boolean;
 }
 
 /** Each LED's absolute power (a scenario LED is asked this power × its relative power, like shutter speeds) and a
  * button to switch it on or off right away. */
-const LedsPanel = memo(function LedsPanel({ absoluteLedPowers, isLocked }: LedsPanelProps) {
+const LedsPanel = memo(function LedsPanel({ absoluteLedPowers, ledPowerValues, isLocked }: LedsPanelProps) {
   const { data: state } = useGetRigState();
   const { mutate: setLed } = useSetRigLed({
     onError: () => {
@@ -117,6 +118,7 @@ const LedsPanel = memo(function LedsPanel({ absoluteLedPowers, isLocked }: LedsP
               // Only this LED on, unless it already is the only one lit: then off.
               onToggle={() => setLed({ index: i + 1, on: !(isOn && litCount === 1) })}
               power={power}
+              powerValues={ledPowerValues}
             />
           );
         })}

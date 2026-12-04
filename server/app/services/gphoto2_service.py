@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import threading
 from collections.abc import Callable
@@ -11,6 +12,14 @@ from ..dtos.camera_dto import (
 )
 
 _gphoto2_lock = threading.Lock()
+# gphoto2 translates its labels (`0,7692 s` in French, `0.7692s` in C): the labels stored in DB and given back to
+# `--set-config-value` must always come from the same locale.
+_GPHOTO2_ENV = {**os.environ, 'LC_ALL': 'C'}
+
+
+def _run_gphoto2(args: list[str]) -> subprocess.CompletedProcess:
+    with _gphoto2_lock:
+        return subprocess.run(['gphoto2', *args], capture_output=True, encoding='utf-8', check=False, env=_GPHOTO2_ENV)
 
 
 def _parse_iso_label(label: str) -> float:
@@ -70,87 +79,47 @@ def parse_gphoto2_config_output(output: str) -> dict:
     return config
 
 
-def _parse_choices(config: dict, parse_label: Callable[[str], float]) -> list[tuple[int, float]]:
-    parsed: list[tuple[int, float]] = []
+def _parse_choices(config: dict, parse_label: Callable[[str], float]) -> list[tuple[float, str]]:
+    """(value, label) of the choices that are numbers: skips `Bulb`, `Time`, etc."""
+    parsed: list[tuple[float, str]] = []
     for choice in config.get('Choices', []):
         if not isinstance(choice, dict):
             continue
-        label = choice.get('label', '')
+        label = str(choice.get('label', ''))
         try:
-            parsed.append((int(choice['id']), parse_label(str(label))))
-        except (TypeError, ValueError, KeyError):
+            parsed.append((parse_label(label), label))
+        except (TypeError, ValueError):
             continue
     return parsed
 
 
-def _find_nearest_choice_index(config: dict, value: float, parse_label: Callable[[str], float]) -> int | None:
-    parsed = _parse_choices(config, parse_label)
-    if not parsed:
-        return None
-    best_id, _best_value = min(parsed, key=lambda pair: abs(pair[1] - value))
-    return int(best_id)
-
-
 def _run_gphoto2_get_config(config_name: str) -> str:
-    with _gphoto2_lock:
-        result = subprocess.run(
-            ['gphoto2', '--get-config', config_name],
-            capture_output=True,
-            encoding='utf-8',
-            check=False,
-        )
-    return result.stdout or ''
+    return _run_gphoto2(['--get-config', config_name]).stdout
 
 
 def _run_gphoto2_set_config(config_name: str, value: str) -> None:
-    with _gphoto2_lock:
-        subprocess.run(
-            ['gphoto2', '--set-config', f'{config_name}={value}'],
-            capture_output=True,
-            encoding='utf-8',
-            check=False,
-        )
+    _run_gphoto2(['--set-config', f'{config_name}={value}'])
 
 
-def capture_raw_to_file(
-    raw_path: str,
-    *,
-    shutterspeed_value: float | None = None,
-    iso_value: float | None = None,
-    aperture_value: float | None = None,
-) -> None:
-    """Capture un fichier RAW via la CLI gphoto2 (caméra en mode RAW uniquement)."""
+def _set_value_args(setting: str, label: str) -> list[str]:
+    # By label: `--set-config iso=32` reads 32 as a label first, so an index can select the wrong choice.
+    return ['--set-config-value', f'{_SETTING_CONFIGS[setting][0]}={label}']
 
-    def _set_config_args(setting: str, value: float) -> list[str]:
-        if setting not in _SETTING_CONFIGS:
-            raise ValueError('unknown-camera-setting')
-        config_name, parse_label = _SETTING_CONFIGS[setting]
-        config = _get_config(config_name)
-        choice_index = _find_nearest_choice_index(config, value, parse_label)
-        if choice_index is None:
-            raise ValueError('invalid-camera-setting-value')
-        return ['--set-config', f'{config_name}={choice_index}']
 
-    args: list[str] = ['gphoto2']
-    if shutterspeed_value is not None:
-        args += _set_config_args('shutterspeed', float(shutterspeed_value))
-    if iso_value is not None:
-        args += _set_config_args('iso', float(iso_value))
-    if aperture_value is not None:
-        args += _set_config_args('aperture', float(aperture_value))
-
+def capture_raw_to_file(raw_path: str, *, shutterspeed: str, iso: str, aperture: str) -> None:
+    """Capture un fichier RAW via la CLI gphoto2 (caméra en mode RAW uniquement). Settings are gphoto2 labels."""
     Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
-
-    args += [
-        '--capture-image-and-download',
-        '--filename',
-        raw_path,
-        '--force-overwrite',
-    ]
-
-    with _gphoto2_lock:
-        result = subprocess.run(args, capture_output=True, encoding='utf-8', check=False)
-
+    result = _run_gphoto2(
+        [
+            *_set_value_args('shutterspeed', shutterspeed),
+            *_set_value_args('iso', iso),
+            *_set_value_args('aperture', aperture),
+            '--capture-image-and-download',
+            '--filename',
+            raw_path,
+            '--force-overwrite',
+        ]
+    )
     if result.returncode != 0:
         err = (result.stderr or result.stdout or '').strip()
         raise RuntimeError(err or 'capture-raw-failed')
@@ -161,37 +130,20 @@ def _get_config(config_name: str) -> dict:
 
 
 def get_gphoto2_camera_settings() -> dict:
+    """For each setting: {'choices': [(value, label)], 'current': label}."""
     settings: dict = {}
-    SETTING_RESPONSE_KEYS: dict[str, tuple[str, str]] = {
-        'shutterspeed': ('shutterSpeedValues', 'currentShutterSpeedValue'),
-        'iso': ('isoValues', 'currentIsoValue'),
-        'aperture': ('apertureValues', 'currentApertureValue'),
-    }
     for setting, (config_name, parse_label) in _SETTING_CONFIGS.items():
-        values_key, current_key = SETTING_RESPONSE_KEYS[setting]
         config = _get_config(config_name)
-        values = [numeric_value for _, numeric_value in _parse_choices(config, parse_label)]
-        try:
-            current = parse_label(str(config.get('Current', '')))
-        except (TypeError, ValueError):
-            current = values[0] if values else 0.0
-        settings[values_key] = values
-        settings[current_key] = current
+        settings[setting] = {'choices': _parse_choices(config, parse_label), 'current': str(config.get('Current', ''))}
     return settings
 
 
-def set_camera_setting(setting: str, value: float) -> None:
+def set_camera_setting(setting: str, label: str) -> None:
     if setting not in _SETTING_CONFIGS:
         raise ValueError('unknown-camera-setting')
-
-    config_name, parse_label = _SETTING_CONFIGS[setting]
-    config = _get_config(config_name)
-
-    choice_index = _find_nearest_choice_index(config, value, parse_label)
-    if choice_index is None:
+    result = _run_gphoto2(_set_value_args(setting, label))
+    if result.returncode != 0:
         raise ValueError('invalid-camera-setting-value')
-
-    _run_gphoto2_set_config(config_name, str(choice_index))
 
 
 def trigger_autofocus() -> None:
@@ -206,17 +158,5 @@ def set_focus_area(norm_x: int, norm_y: int) -> None:
     camera_x = round(norm_x * camera_width / FOCUS_AREA_NORM_WIDTH)
     camera_y = round(norm_y * (camera_width * 2 / 3) / FOCUS_AREA_NORM_HEIGHT)
 
-    with _gphoto2_lock:
-        subprocess.run(
-            [
-                'gphoto2',
-                '--set-config',
-                'viewfinder=1',
-                '--set-config',
-                f'changeafarea={camera_x}x{camera_y}',
-            ],
-            capture_output=True,
-            encoding='utf-8',
-            check=False,
-        )
+    _run_gphoto2(['--set-config', 'viewfinder=1', '--set-config', f'changeafarea={camera_x}x{camera_y}'])
     trigger_autofocus()

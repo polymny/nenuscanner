@@ -167,6 +167,7 @@ def _load_acquisitions_for_archive(session: Session, acquisitions: list[Acquisit
             *acquisition_images_load_options(),
             *acquisition_camera_settings_load_options(),
             joinedload(Acquisition.images).joinedload(AcquisitionImage.effective_shutter_speed_value),
+            joinedload(Acquisition.images).joinedload(AcquisitionImage.effective_led_power_value),
             joinedload(Acquisition.profile),
             joinedload(Acquisition.artifact),
             joinedload(Acquisition.rig_configuration),
@@ -187,6 +188,7 @@ def _load_acquisitions_for_archive(session: Session, acquisitions: list[Acquisit
                 *acquisition_images_load_options(),
                 *acquisition_camera_settings_load_options(),
                 joinedload(Acquisition.images).joinedload(AcquisitionImage.effective_shutter_speed_value),
+                joinedload(Acquisition.images).joinedload(AcquisitionImage.effective_led_power_value),
                 joinedload(Acquisition.profile),
                 joinedload(Acquisition.artifact),
                 joinedload(Acquisition.rig_configuration),
@@ -322,7 +324,7 @@ def _build_acquisitions_archive(acquisitions: list[Acquisition]) -> ZipSender:
                 led_key = led_ids.setdefault(led.led_value, f'{len(led_ids) + 1:05d}')
                 descriptor['leds'][led_key] = {'value': led.led_value}
                 # Power applied by the LED driver for this image, like the effective shutter speed.
-                led_power_percent = round(image.effective_led_power * 100, 2)
+                led_power_percent = round(image.effective_led_power_value.value * 100, 2)
                 led_power_key = led_power_ids.setdefault(led_power_percent, f'{len(led_power_ids) + 1:05d}')
                 led_power_value = int(led_power_percent) if led_power_percent.is_integer() else led_power_percent
                 descriptor['led_powers'][led_power_key] = {'value': led_power_value, 'unit': '%'}

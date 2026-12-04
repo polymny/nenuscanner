@@ -12,14 +12,17 @@ class Camera:
     # Extension of the files written by `capture` at `raw_path`.
     raw_extension: str
 
-    def capture(self, raw_path: str, preview_path: str, *, shutterspeed: float, iso: float, aperture: float) -> None:
+    # Settings are given as raw values: what `get_settings` lists for them (gphoto2 labels on the rig).
+
+    def capture(self, raw_path: str, preview_path: str, *, shutterspeed: str, iso: str, aperture: str) -> None:
         raise NotImplementedError
 
     def get_settings(self) -> dict:
-        """Available and current values, keyed like `CameraSettingsSchema`."""
+        """For each setting ('shutterspeed', 'iso', 'aperture'): {'choices': [(value, raw value)], 'current': raw
+        value}."""
         raise NotImplementedError
 
-    def set_setting(self, setting: str, value: float) -> None:
+    def set_setting(self, setting: str, raw_value: str) -> None:
         raise NotImplementedError
 
     def autofocus(self) -> None:
@@ -33,16 +36,14 @@ class Gphoto2Camera(Camera):
     raw_extension = getattr(config, 'CAMERA_RAW_EXTENSION', 'nef')
 
     def capture(self, raw_path, preview_path, *, shutterspeed, iso, aperture):
-        gphoto2_service.capture_raw_to_file(
-            raw_path, shutterspeed_value=shutterspeed, iso_value=iso, aperture_value=aperture
-        )
+        gphoto2_service.capture_raw_to_file(raw_path, shutterspeed=shutterspeed, iso=iso, aperture=aperture)
         exiftool_service.write_jpeg_preview_from_raw(raw_path, preview_path)
 
     def get_settings(self):
         return gphoto2_service.get_gphoto2_camera_settings()
 
-    def set_setting(self, setting, value):
-        gphoto2_service.set_camera_setting(setting, value)
+    def set_setting(self, setting, raw_value):
+        gphoto2_service.set_camera_setting(setting, raw_value)
 
     def autofocus(self):
         gphoto2_service.trigger_autofocus()
@@ -56,10 +57,11 @@ _DUMMY_VALUES = {
     'iso': [64.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0],
     'aperture': [2.8, 4.0, 5.6, 8.0, 11.0, 16.0, 22.0],
 }
-_SETTINGS_KEYS = {
-    'shutterspeed': ('shutterSpeedValues', 'currentShutterSpeedValue'),
-    'iso': ('isoValues', 'currentIsoValue'),
-    'aperture': ('apertureValues', 'currentApertureValue'),
+# Labelled like gphoto2 does on the rig's Nikon (in the C locale).
+_DUMMY_LABELS = {
+    'shutterspeed': lambda value: f'{value:.4f}s',
+    'iso': lambda value: f'{value:g}',
+    'aperture': lambda value: f'f/{value:g}',
 }
 
 
@@ -87,7 +89,11 @@ class DummyCamera(Camera):
     capture_delay_seconds = 1.0
 
     def __init__(self):
-        self._current = {'shutterspeed': 1 / 60, 'iso': 100.0, 'aperture': 8.0}
+        self._choices = {
+            setting: [(value, _DUMMY_LABELS[setting](value)) for value in values]
+            for setting, values in _DUMMY_VALUES.items()
+        }
+        self._current = {'shutterspeed': '0.0167s', 'iso': '100', 'aperture': 'f/8'}
 
     def capture(self, raw_path, preview_path, *, shutterspeed, iso, aperture):
         # Lazy: Pillow is a dev dependency only.
@@ -102,7 +108,7 @@ class DummyCamera(Camera):
         draw = ImageDraw.Draw(image)
         lit = ', '.join(str(i + 1) for i, value in enumerate(led_values) if value > 0) or 'none'
         text = '\n'.join(
-            [Path(raw_path).stem, '', f'shutter {shutterspeed:g} s', f'ISO {iso:g}', f'f/{aperture:g}', '']
+            [Path(raw_path).stem, '', f'shutter {shutterspeed}', f'ISO {iso}', aperture, '']
             + [f'LEDs {lit}', f'plate {angle}°']
         )
         draw.multiline_text((30, 30), text, fill='white', font_size=26)
@@ -114,16 +120,14 @@ class DummyCamera(Camera):
             image.save(preview_path, 'JPEG')
 
     def get_settings(self):
-        settings = {}
-        for setting, (values_key, current_key) in _SETTINGS_KEYS.items():
-            settings[values_key] = _DUMMY_VALUES[setting]
-            settings[current_key] = self._current[setting]
-        return settings
+        return {s: {'choices': choices, 'current': self._current[s]} for s, choices in self._choices.items()}
 
-    def set_setting(self, setting, value):
-        if setting not in _DUMMY_VALUES:
+    def set_setting(self, setting, raw_value):
+        if setting not in self._choices:
             raise ValueError('unknown-camera-setting')
-        self._current[setting] = min(_DUMMY_VALUES[setting], key=lambda v: abs(v - value))
+        if raw_value not in (label for _, label in self._choices[setting]):
+            raise ValueError('invalid-camera-setting-value')
+        self._current[setting] = raw_value
 
 
 _camera = Gphoto2Camera() if config.CAMERA == 'real' else DummyCamera()

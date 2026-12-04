@@ -2,32 +2,36 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from .exposure_service import nearest_row
 from ..constants.leds import LEDS_COUNT
 from ..models.absolute_led_power import AbsoluteLedPower
-from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from ..models.aperture_value import ApertureValue
 from ..models.camera_settings import CameraSettings
 from ..models.iso_value import IsoValue
+from ..models.led_power_value import LedPowerValue
+from ..models.shutter_speed_value import ShutterSpeedValue
 from ... import camera
 
-
-def _nearest_value_id(session: Session, model: type, value: float) -> int:
-    rows = session.query(model).all()
-    if not rows:
-        raise ValueError('camera-not-initialized')
-    nearest = min(rows, key=lambda row: abs(float(row.value) - float(value)))
-    return int(nearest.id)
+# Camera setting name -> (table of its values, column of `CameraSettings`).
+_SETTINGS = {
+    'shutterspeed': (ShutterSpeedValue, 'absolute_shutter_speed_value_id'),
+    'iso': (IsoValue, 'iso_value_id'),
+    'aperture': (ApertureValue, 'aperture_value_id'),
+}
 
 
 def _current_ids_from_camera(session: Session) -> dict[str, int]:
+    """Rows of the values the camera is currently set to (only used to create the first settings row)."""
     settings = camera.get().get_settings()
-    return {
-        'aperture_value_id': _nearest_value_id(session, ApertureValue, settings['currentApertureValue']),
-        'iso_value_id': _nearest_value_id(session, IsoValue, settings['currentIsoValue']),
-        'absolute_shutter_speed_value_id': _nearest_value_id(
-            session, AbsoluteShutterSpeedValue, settings['currentShutterSpeedValue']
-        ),
-    }
+    ids = {}
+    for setting, (model, column) in _SETTINGS.items():
+        row = session.query(model).filter(model.raw_value == settings[setting]['current']).one_or_none()
+        if row is None:
+            row = session.query(model).order_by(model.id).first()
+        if row is None:
+            raise ValueError('camera-not-initialized')
+        ids[column] = row.id
+    return ids
 
 
 def _get_or_create_current(session: Session) -> CameraSettings:
@@ -43,7 +47,10 @@ def _get_or_create_current(session: Session) -> CameraSettings:
     current = CameraSettings(
         **_current_ids_from_camera(session),
         is_current=True,
-        absolute_led_powers=[AbsoluteLedPower(led_index=index, value=1.0) for index in range(1, LEDS_COUNT + 1)],
+        absolute_led_powers=[
+            AbsoluteLedPower(led_index=index, led_power_value=nearest_row(session, LedPowerValue, 1.0))
+            for index in range(1, LEDS_COUNT + 1)
+        ],
     )
     session.add(current)
     session.flush()
@@ -55,38 +62,38 @@ def get_current_camera_settings(session: Session) -> CameraSettings:
     return _get_or_create_current(session)
 
 
+def _values(session: Session, model: type) -> list[float]:
+    return [float(row.value) for row in session.query(model).order_by(model.value).all()]
+
+
 def get_camera_settings(session: Session) -> dict:
     """Retourne les listes de valeurs et les réglages courants depuis la DB."""
     current = _get_or_create_current(session)
     return {
-        'apertureValues': [
-            float(row.value) for row in session.query(ApertureValue).order_by(ApertureValue.id.asc()).all()
-        ],
+        'apertureValues': _values(session, ApertureValue),
         'currentApertureValue': float(current.aperture_value.value),
-        'isoValues': [float(row.value) for row in session.query(IsoValue).order_by(IsoValue.id.asc()).all()],
+        'isoValues': _values(session, IsoValue),
         'currentIsoValue': float(current.iso_value.value),
-        'shutterSpeedValues': [
-            float(row.value)
-            for row in session.query(AbsoluteShutterSpeedValue).order_by(AbsoluteShutterSpeedValue.id.asc()).all()
-        ],
+        'shutterSpeedValues': _values(session, ShutterSpeedValue),
         'currentShutterSpeedValue': float(current.absolute_shutter_speed_value.value),
-        'absoluteLedPowers': [power.value for power in current.absolute_led_powers],
+        'ledPowerValues': _values(session, LedPowerValue),
+        'absoluteLedPowers': [power.led_power_value.value for power in current.absolute_led_powers],
     }
 
 
-def persist_current_camera_settings(session: Session) -> None:
-    """Met à jour la ligne courante en DB depuis la caméra (crée la ligne si besoin)."""
-    current = _get_or_create_current(session)
-    ids = _current_ids_from_camera(session)
-    current.aperture_value_id = ids['aperture_value_id']
-    current.iso_value_id = ids['iso_value_id']
-    current.absolute_shutter_speed_value_id = ids['absolute_shutter_speed_value_id']
+def set_camera_setting(session: Session, setting: str, value: float) -> None:
+    """Sets the camera to the offered value closest to `value` and stores it in the current settings."""
+    model, column = _SETTINGS[setting]
+    row = nearest_row(session, model, value)
+    camera.get().set_setting(setting, row.raw_value)
+    setattr(_get_or_create_current(session), column, row.id)
 
 
 def set_absolute_led_power(session: Session, led_index: int, value: float) -> None:
-    """Sets the absolute power of LED `led_index` (1..N) in the current settings."""
+    """Sets the absolute power of LED `led_index` (1..N) in the current settings, to the closest offered power."""
     current = _get_or_create_current(session)
-    next(power for power in current.absolute_led_powers if power.led_index == led_index).value = value
+    power = next(power for power in current.absolute_led_powers if power.led_index == led_index)
+    power.led_power_value = nearest_row(session, LedPowerValue, value)
 
 
 def snapshot_current_camera_settings(session: Session) -> CameraSettings:
@@ -98,7 +105,8 @@ def snapshot_current_camera_settings(session: Session) -> CameraSettings:
         absolute_shutter_speed_value_id=current.absolute_shutter_speed_value_id,
         is_current=False,
         absolute_led_powers=[
-            AbsoluteLedPower(led_index=power.led_index, value=power.value) for power in current.absolute_led_powers
+            AbsoluteLedPower(led_index=power.led_index, led_power_value_id=power.led_power_value_id)
+            for power in current.absolute_led_powers
         ],
     )
     session.add(snapshot)
@@ -108,16 +116,11 @@ def snapshot_current_camera_settings(session: Session) -> CameraSettings:
 
 def refresh_available_camera_values(session: Session) -> None:
     """Vide puis remplit les tables de valeurs caméra depuis l'appareil connecté."""
-    session.query(ApertureValue).delete()
-    session.query(IsoValue).delete()
-    session.query(AbsoluteShutterSpeedValue).delete()
+    for model, _ in _SETTINGS.values():
+        session.query(model).delete()
     session.flush()
 
     settings = camera.get().get_settings()
-    for model, values_key in (
-        (ApertureValue, 'apertureValues'),
-        (IsoValue, 'isoValues'),
-        (AbsoluteShutterSpeedValue, 'shutterSpeedValues'),
-    ):
-        for index, value in enumerate(settings.get(values_key, [])):
-            session.add(model(value=float(value), api_key=str(index + 1)))
+    for setting, (model, _) in _SETTINGS.items():
+        for value, raw_value in settings[setting]['choices']:
+            session.add(model(value=float(value), raw_value=raw_value))

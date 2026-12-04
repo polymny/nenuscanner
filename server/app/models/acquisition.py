@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 from .artifact import Artifact
 from .profile import Profile
 from .scenario import Scenario
+from .turntable_increment import TurntableIncrement
 from ...db import Base
 
 
@@ -62,6 +63,13 @@ class Acquisition(Base):
     )
     with_pose_autofocus: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     automatic_pose_change: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Rotation between poses, the one closest to 360° / poses; NULL when the plate is not used (manual pose change,
+    # single pose) or for acquisitions made before increments existed.
+    effective_turntable_increment_id: Mapped[int | None] = mapped_column(
+        ForeignKey('turntable_increment.id', ondelete='RESTRICT'),
+        nullable=True,
+        index=True,
+    )
     current_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(255), nullable=False)
     is_calibration: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -85,6 +93,7 @@ class Acquisition(Base):
     )
     rig_configuration: Mapped[RigConfiguration] = relationship()
     profile: Mapped[Profile | None] = relationship()
+    effective_turntable_increment: Mapped[TurntableIncrement | None] = relationship()
     camera_settings: Mapped[CameraSettings] = relationship(
         cascade='all, delete-orphan',
         single_parent=True,

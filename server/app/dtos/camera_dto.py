@@ -17,7 +17,9 @@ class CameraSettingsSchema(Schema):
     currentApertureValue = fields.Float(required=True)
     isoValues = fields.List(fields.Float(), required=True)
     currentIsoValue = fields.Float(required=True)
-    # Absolute power in [0, 1] of LEDs 1..N; a scenario gives relative powers.
+    # Powers the LED driver offers, in [0, 1].
+    ledPowerValues = fields.List(fields.Float(), required=True)
+    # Absolute power of LEDs 1..N, among `ledPowerValues`; a scenario gives relative powers.
     absoluteLedPowers = fields.List(fields.Float(), required=True)
 
 

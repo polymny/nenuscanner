@@ -12,13 +12,15 @@ from ..dtos.camera_dto import (
     CameraSettingsSchema,
     CameraSettingUpdateSchema,
 )
+from ..models.shutter_speed_value import ShutterSpeedValue
 from ..paths import SERVER_ROOT
 from ..services.acquisition_service import running_acquisition_id
 from ..services.camera_settings_service import (
     get_camera_settings,
-    persist_current_camera_settings,
+    get_current_camera_settings,
     refresh_available_camera_values,
     set_absolute_led_power,
+    set_camera_setting,
 )
 from ... import camera, config
 from ...db import db_session
@@ -43,8 +45,7 @@ class CameraSettingsController(MethodView):
     def patch(self, payload):
         """Applique un réglage caméra (ISO, temps de pose ou ouverture) et persiste l'état courant en DB."""
         try:
-            camera.get().set_setting(payload['setting'], payload['value'])
-            persist_current_camera_settings(db_session)
+            set_camera_setting(db_session, payload['setting'], payload['value'])
             db_session.commit()
 
         except ValueError as error:
@@ -112,12 +113,10 @@ class CameraCalibrationCaptureController(MethodView):
     def post(self):
         """Capture une photo pour chaque temps de pose disponible sur la caméra."""
         try:
-            settings = get_camera_settings(db_session)
+            current = get_current_camera_settings(db_session)
         except ValueError as error:
             abort(400, message=str(error))
-        shutter_speeds = settings['shutterSpeedValues']
-        iso_value = float(settings['currentIsoValue'])
-        aperture_value = float(settings['currentApertureValue'])
+        shutter_speeds = db_session.query(ShutterSpeedValue).order_by(ShutterSpeedValue.value).all()
 
         session_dir = SERVER_ROOT / 'data' / 'camera_calibration' / datetime.now().strftime('%Y%m%d-%H%M%S')
         session_dir.mkdir(parents=True, exist_ok=True)
@@ -126,7 +125,7 @@ class CameraCalibrationCaptureController(MethodView):
         images: list[dict] = []
 
         for index, shutter_speed in enumerate(shutter_speeds, start=1):
-            label = f'{float(shutter_speed):g}'.replace('.', '_')
+            label = f'{float(shutter_speed.value):g}'.replace('.', '_')
             base = f'{index:03d}-shutter-{label}'
             raw_path = session_dir / f'{base}.{cam.raw_extension}'
             preview_path = session_dir / f'{base}.jpg'
@@ -134,14 +133,14 @@ class CameraCalibrationCaptureController(MethodView):
             cam.capture(
                 str(raw_path),
                 str(preview_path),
-                shutterspeed=float(shutter_speed),
-                iso=iso_value,
-                aperture=aperture_value,
+                shutterspeed=shutter_speed.raw_value,
+                iso=current.iso_value.raw_value,
+                aperture=current.aperture_value.raw_value,
             )
 
             images.append(
                 {
-                    'shutterSpeed': float(shutter_speed),
+                    'shutterSpeed': float(shutter_speed.value),
                     'rawPath': str(raw_path.relative_to(SERVER_ROOT)),
                     'previewPath': str(preview_path.relative_to(SERVER_ROOT)),
                 }
