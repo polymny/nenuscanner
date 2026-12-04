@@ -67,17 +67,19 @@ function RouteComponent() {
         </Alert>
       )}
       <div className="mt-16 flex w-full flex-1 gap-6">
-        <CameraSettingsForm
-          isError={isError && !showInitializeDialog}
-          isLocked={isLocked}
-          isPending={isPending}
-          settings={settings}
-        />
+        <div className="flex w-1/2 flex-col p-10">
+          <RigPanel isLocked={isLocked} />
+        </div>
         <Separator orientation="vertical" />
 
         <div className="flex w-1/2 flex-col items-center gap-10 p-10">
           <CameraLivePreview isLocked={isLocked} playerUrl={playerUrl} />
-          <RigPanel isLocked={isLocked} />
+          <CameraSettingsForm
+            isError={isError && !showInitializeDialog}
+            isLocked={isLocked}
+            isPending={isPending}
+            settings={settings}
+          />
         </div>
       </div>
       <InitializeCameraDialog open={showInitializeDialog} />

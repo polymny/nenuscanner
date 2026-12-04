@@ -57,7 +57,7 @@ const CameraSettingsForm = memo(function CameraSettingsForm({
   const isBusy = isLocked || isUpdatingSetting || isAutofocusing;
 
   return (
-    <div className="flex w-1/2 flex-col gap-8 p-10">
+    <div className="flex w-full flex-col gap-8">
       <div className="flex items-center justify-between gap-6">
         <div className="flex flex-col gap-1">
           <p className="text-sm font-medium text-gray-950">Mise au point</p>

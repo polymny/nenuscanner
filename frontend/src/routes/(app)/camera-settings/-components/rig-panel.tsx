@@ -60,7 +60,7 @@ const RigPanel = memo(function RigPanel({ isLocked }: RigPanelProps) {
 
       {isError && <p className="text-sm text-red-600">État du banc indisponible.</p>}
 
-      <div className="relative mx-auto aspect-square w-full max-w-72">
+      <div className="relative mx-auto aspect-square w-full max-w-96">
         <div className="absolute inset-[22%] flex flex-col items-center justify-center rounded-full border-2 border-gray-300 bg-gray-50">
           {/* Marker turning with the plate: shows where its 0° reference currently points. */}
           <div
