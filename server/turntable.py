@@ -184,11 +184,20 @@ class Ft232hTurntable(Turntable):
 
     def _connect(self) -> None:
         self._last_connection_attempt = time.monotonic()
+        try:
+            self._open()
+        except RuntimeError as error:
+            # The first I2C transaction NACKs when the previous process did not close the bridge (killed), and that
+            # transaction is enough to unblock the bus.
+            logger.warning('Turntable: %s, retrying once', error)
+            self._open()
+
+    def _open(self) -> None:
         # Imported here so that the other drivers do not need libusb.
         from pyftdi.i2c import I2cController
 
+        i2c = I2cController()
         try:
-            i2c = I2cController()
             i2c.configure(self._url, frequency=FT232H_I2C_FREQUENCY)
             self._gpio = i2c.get_gpio()
             self._gpio.set_direction(FT232H_ENA | FT232H_DIR | FT232H_STEP, FT232H_ENA | FT232H_DIR | FT232H_STEP)
@@ -199,6 +208,10 @@ class Ft232hTurntable(Turntable):
             config1 = self._fan.read_from(EMC2301_REG_FAN_CONFIG1, 1)[0]
             self._fan.write_to(EMC2301_REG_FAN_CONFIG1, bytes([config1 & ~EMC2301_RPM_MODE]))
         except Exception as error:
+            try:
+                i2c.terminate()
+            except Exception:
+                pass
             raise RuntimeError(f'turntable-not-connected:{error}') from error
         self._i2c = i2c
         self._set_power(False)
