@@ -7,6 +7,8 @@ class RigTurntableStateSchema(Schema):
 
     angle = fields.Integer(required=True)
     moving = fields.Boolean(required=True)
+    # False when the plate does not answer (unplugged, powered off).
+    connected = fields.Boolean(required=True)
 
 
 class RigStateSchema(Schema):

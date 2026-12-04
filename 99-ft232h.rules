@@ -1,0 +1,3 @@
+# FT232H USB bridge of the second turntable: lets the nenuscanner service (user unit, not root) open it with pyftdi.
+# Installed by copy into /etc/udev/rules.d on the Pi (user pi is in plugdev).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6014", GROUP="plugdev", MODE="0660"

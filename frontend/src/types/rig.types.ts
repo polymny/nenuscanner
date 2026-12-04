@@ -5,6 +5,8 @@ export interface RigState {
     /** Counted from the turns made since the server started (no encoder), in [0, 360). */
     angle: number;
     moving: boolean;
+    /** False when the plate does not answer (unplugged, powered off). */
+    connected: boolean;
   };
   /** The rig must not be touched while an acquisition runs. */
   runningAcquisitionId: number | null;

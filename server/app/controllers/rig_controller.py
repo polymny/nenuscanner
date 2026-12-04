@@ -21,7 +21,7 @@ class RigStateController(MethodView):
         plate = turntable.get()
         return {
             'leds': leds.get().values(),
-            'turntable': {'angle': plate.angle, 'moving': plate.moving},
+            'turntable': {'angle': plate.angle, 'moving': plate.moving, 'connected': plate.connected},
             'runningAcquisitionId': running_acquisition_id(),
         }
 

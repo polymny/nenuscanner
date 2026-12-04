@@ -71,7 +71,12 @@ const RigPanel = memo(function RigPanel({ isLocked }: RigPanelProps) {
             <div className="bg-brand-600 absolute top-1 left-1/2 h-4 w-1 -translate-x-1/2 rounded-full" />
           </div>
           <span className="text-2xl font-semibold text-gray-900">{state ? `${state.turntable.angle}°` : '–'}</span>
-          <span className="text-xs text-gray-500">{isMoving ? 'En rotation…' : 'À l’arrêt'}</span>
+          {state?.turntable.connected === false && !isMoving ? (
+            // Turning stays possible: it retries the connection.
+            <span className="text-xs font-medium text-red-600">Plateau non connecté</span>
+          ) : (
+            <span className="text-xs text-gray-500">{isMoving ? 'En rotation…' : 'À l’arrêt'}</span>
+          )}
         </div>
 
         {state?.leds.map((value, index) => {

@@ -1,7 +1,10 @@
-"""Turntable driven by an Arduino over serial: one text command per line, answers end with \\r\\n.
+"""Turntable drivers, picked by `config.py`:
 
-Protocol (firmware "nenu360"): CONN, DRV0/DRV1 (driver), TURN<degrees> in [-360, 360], MOV? (MOV0/MOV1),
-SPEED<rpm>/SPEED?, STOP, FAN<percent>/FANX/FAN?, TEMP?. Values are integers glued to the command name.
+- `SerialTurntable` (`TURNTABLE_SERIAL_PORT`): first plate, an Arduino over serial. One text command per line, answers
+  end with \\r\\n. Protocol (firmware "nenu360"): CONN, DRV0/DRV1 (driver), TURN<degrees> in [-360, 360], MOV?
+  (MOV0/MOV1), SPEED<rpm>/SPEED?, STOP, FAN<percent>/FANX/FAN?, TEMP?. Values are integers glued to the command name.
+- `Ft232hTurntable` (`TURNTABLE_FTDI_URL`): second plate, no firmware. The Pi drives the stepper driver and the fan
+  through an FT232H USB bridge, after Jérôme Briot's driver (github.com/JeromeBriot/nenu360-turntable-ft232h-python).
 """
 
 import atexit
@@ -28,6 +31,8 @@ class Turntable:
     # No encoder: the angle is counted from the turns made since the service started, in [0, 360).
     angle = 0
     moving = False
+    # Whether the last exchange with the plate succeeded.
+    connected = True
 
     def power_off(self) -> None:
         pass
@@ -61,6 +66,7 @@ class SerialTurntable(Turntable):
     def __init__(self, port: str):
         self._lock = threading.Lock()
         self._fan_speed = getattr(config, 'TURNTABLE_FAN_SPEED', DEFAULT_FAN_SPEED)
+        self.connected = False
         self._ser = Serial(port=port, baudrate=9600, dsrdtr=False, rtscts=False, timeout=COMMAND_TIMEOUT_SECONDS)
         try:
             self._command('CONN')
@@ -82,8 +88,10 @@ class SerialTurntable(Turntable):
         for _ in range(MAX_COMMAND_RETRIES):
             response = self._send(command)
             if response is not None and response.startswith(expected_prefix):
+                self.connected = True
                 return response
             logger.warning('Turntable: unexpected answer %r to %s', response, command)
+        self.connected = False
         raise RuntimeError(f'turntable-command-failed:{command}:{response}')
 
     def _set_power(self, on: bool) -> None:
@@ -112,6 +120,7 @@ class SerialTurntable(Turntable):
                 # Not retried: if the OK got lost, a retry would turn the plate twice.
                 response = self._send(f'TURN{degrees}')
                 if response != 'OK':
+                    self.connected = response is not None
                     raise RuntimeError(f'turntable-turn-failed:{response}')
                 self._wait_until_stopped()
             finally:
@@ -123,11 +132,150 @@ class SerialTurntable(Turntable):
                 self._ser.close()
 
 
+# FT232H GPIOs (ADBUS) wired to the stepper driver, all active high: 0x00 is the rest state, driver off.
+FT232H_ENA = 0x20  # AD5
+FT232H_DIR = 0x40  # AD6, set = counterclockwise
+FT232H_STEP = 0x80  # AD7, rising edge
+FT232H_I2C_FREQUENCY = 100_000
+# 200 motor steps × 16 microsteps × 2 (gear ratio).
+FT232H_STEPS_PER_TURN = 6400
+# Jérôme's tested values (MobaTools-like ramp: speed grows linearly over the first and last RAMP_STEPS steps).
+FT232H_DEFAULT_SPEED = 5  # degrees per second
+FT232H_DEFAULT_RAMP_STEPS = 200
+FT232H_RAMP_START = 16
+# While disconnected, polling the state retries the USB bridge at most this often, to notice when it is plugged in.
+FT232H_RECONNECT_SECONDS = 5.0
+# EMC2301 fan controller on the FT232H I2C bus.
+EMC2301_ADDRESS = 0x2F
+EMC2301_REG_PWM_BASE_FREQ = 0x2D
+EMC2301_REG_FAN_SETTING = 0x30
+EMC2301_REG_PWM_DIVIDE = 0x31
+EMC2301_REG_FAN_CONFIG1 = 0x32
+EMC2301_RPM_MODE = 0x80
+
+
+class Ft232hTurntable(Turntable):
+    def __init__(self, url: str):
+        self._url = url
+        self._lock = threading.Lock()
+        self._i2c = None
+        self._last_connection_attempt = 0.0
+        self._speed = getattr(config, 'TURNTABLE_SPEED', FT232H_DEFAULT_SPEED)
+        self._ramp_steps = getattr(config, 'TURNTABLE_RAMP_STEPS', FT232H_DEFAULT_RAMP_STEPS)
+        self._fan_speed = getattr(config, 'TURNTABLE_FAN_SPEED', DEFAULT_FAN_SPEED)
+        try:
+            self._connect()
+        except RuntimeError:
+            # Do not prevent the server from starting: the next turn reconnects.
+            logger.exception('Turntable not responding on %s', url)
+
+    @property
+    def connected(self) -> bool:
+        if self._i2c is None and time.monotonic() - self._last_connection_attempt > FT232H_RECONNECT_SECONDS:
+            # Non-blocking: a turn in progress holds the lock.
+            if self._lock.acquire(blocking=False):
+                try:
+                    self._connect()
+                except RuntimeError:
+                    pass
+                finally:
+                    self._lock.release()
+        return self._i2c is not None
+
+    def _connect(self) -> None:
+        self._last_connection_attempt = time.monotonic()
+        # Imported here so that the other drivers do not need libusb.
+        from pyftdi.i2c import I2cController
+
+        try:
+            i2c = I2cController()
+            i2c.configure(self._url, frequency=FT232H_I2C_FREQUENCY)
+            self._gpio = i2c.get_gpio()
+            self._gpio.set_direction(FT232H_ENA | FT232H_DIR | FT232H_STEP, FT232H_ENA | FT232H_DIR | FT232H_STEP)
+            self._fan = i2c.get_port(EMC2301_ADDRESS)
+            # 26 kHz direct PWM, as fans following the Intel 25 kHz spec (Noctua) expect.
+            self._fan.write_to(EMC2301_REG_PWM_BASE_FREQ, b'\x00')
+            self._fan.write_to(EMC2301_REG_PWM_DIVIDE, b'\x01')
+            config1 = self._fan.read_from(EMC2301_REG_FAN_CONFIG1, 1)[0]
+            self._fan.write_to(EMC2301_REG_FAN_CONFIG1, bytes([config1 & ~EMC2301_RPM_MODE]))
+        except Exception as error:
+            raise RuntimeError(f'turntable-not-connected:{error}') from error
+        self._i2c = i2c
+        self._set_power(False)
+
+    def _write_gpio(self, state: int) -> None:
+        self._state = state
+        self._gpio.write(state)
+
+    def _set_power(self, on: bool) -> None:
+        self._write_gpio(FT232H_ENA if on else 0)
+        self._fan.write_to(EMC2301_REG_FAN_SETTING, bytes([round(self._fan_speed * 255 / 100) if on else 0]))
+        # Every I2C transaction rewrites the whole ADBUS byte, GPIOs included.
+        self._gpio.write(self._state)
+
+    def _disconnect(self) -> None:
+        try:
+            self._gpio.write(0)
+            self._i2c.terminate()
+        except Exception:
+            pass
+        self._i2c = None
+
+    def power_off(self) -> None:
+        with self._lock:
+            if self._i2c is None:
+                return
+            try:
+                self._set_power(False)
+            except Exception:
+                logger.exception('Turntable: power off failed, disconnecting')
+                self._disconnect()
+
+    def _step_delays(self, steps: int):
+        delay = 360 / FT232H_STEPS_PER_TURN / self._speed
+        ramp = min(self._ramp_steps, steps // 2)
+        for i in range(steps):
+            distance_to_end = min(i, steps - 1 - i)
+            yield delay if distance_to_end >= ramp else delay * ramp / min(FT232H_RAMP_START + distance_to_end, ramp)
+
+    def _turn(self, degrees: int) -> None:
+        with self._lock:
+            if self._i2c is None:
+                self._connect()
+            try:
+                self._set_power(True)
+                # Lets the driver wake up before the first step.
+                time.sleep(0.01)
+                direction = 0 if degrees >= 0 else FT232H_DIR
+                self._write_gpio(FT232H_ENA | direction)
+                # Deadlines rather than plain sleeps: the USB writes take time too, and would slow the plate down.
+                deadline = time.monotonic()
+                for delay in self._step_delays(round(abs(degrees) * FT232H_STEPS_PER_TURN / 360)):
+                    # Each write is a USB transfer, far longer than the minimum pulse width of the driver.
+                    self._write_gpio(FT232H_ENA | direction | FT232H_STEP)
+                    self._write_gpio(FT232H_ENA | direction)
+                    deadline += delay
+                    time.sleep(max(0.0, deadline - time.monotonic()))
+                self._set_power(False)
+            except Exception as error:
+                self._disconnect()
+                raise RuntimeError(f'turntable-turn-failed:{error}') from error
+
+    def close(self) -> None:
+        with self._lock:
+            if self._i2c is not None:
+                try:
+                    self._set_power(False)
+                finally:
+                    self._disconnect()
+
+
 def _build_turntable() -> Turntable:
-    port = getattr(config, 'TURNTABLE_SERIAL_PORT', None)
-    if port is None:
-        return DummyTurntable()
-    return SerialTurntable(port)
+    if (url := getattr(config, 'TURNTABLE_FTDI_URL', None)) is not None:
+        return Ft232hTurntable(url)
+    if (port := getattr(config, 'TURNTABLE_SERIAL_PORT', None)) is not None:
+        return SerialTurntable(port)
+    return DummyTurntable()
 
 
 _turntable = _build_turntable()
