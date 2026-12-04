@@ -13,8 +13,18 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     `config.py`, which differs from `config.darkroom.py`: never overwrite it.**
   - No DB migrations: `poetry run db_init` only runs `create_all`. A new column on an existing table needs a manual
     `ALTER TABLE` on the Pi's `server/data/db.sqlite`.
-  - Hardware modules (`leds.py`, `turntable.py`) open GPIO/serial at import: never import the app in a second process
-    on the Pi while the service runs.
+  - Hardware modules (`leds.py`, `turntable.py`, `camera.py`): the first two open GPIO/serial at import, so never import
+    the app in a second process on the Pi while the service runs. Each has a real and a dummy implementation behind
+    `get()`, picked by `config.py` (`GPIO_CHIP`, `TURNTABLE_SERIAL_PORT`, `CAMERA`), so the whole app runs locally
+    without the rig. `DummyCamera` renders each capture with Pillow (dev dependency): settings, lit LEDs and plate
+    angle at shot time.
+  - Rig state: LEDs report their brightness (`Leds.values()`); the turntable tracks `moving` and an `angle` counted
+    from the turns made since the server started (no encoder). `/rig` serves the state and drives the rig directly
+    (rig panel on the camera page).
+  - Running acquisition: `acquisition_service.running_acquisition_id()`, in memory, set by the acquisition thread.
+    Use it, not the RUNNING status in DB, to know whether the rig is busy: `/rig`, the inspect mode and the camera
+    page lock themselves while it is set, and leaving a page must not switch the LEDs off. At startup, acquisitions
+    left RUNNING by a stop are marked FAILED (images kept until a retry, which clears them).
   - The catch-all route in `server/__init__.py` serves files from `frontend/dist` (favicons, manifest copied from
     `frontend/public`) and falls back to `index.html` for client-side routes.
   - Archive download: `services/acquisition_download_service.py`, format by Corentin (flat `acquisition_XXXXX/`
@@ -25,7 +35,7 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
   - Shared pieces: `components/selectable-card.tsx` (card shell used by acquisition and artifact cards),
     `hooks/use-selection.ts` + `components/acquisition/selection-header.tsx` (multi-selection, select all, sticky
     action bar, Escape, leave-page guard via `useBlocker`), `lib/mediamtx.ts` (player URL that reloads after a stream
-    restart).
+    restart), `api/queries/rig.queries.ts` (rig state polled every second, `useIsAcquisitionRunning`).
   - No tooltip component: icon buttons use `title` + `aria-label`.
 - `mediamtx.yml` / `mediamtx.sh` / `mediamtx.service`: HDMI capture card (V4L2, MJPEG) → ffmpeg x264 → RTSP → WebRTC
   player on port 8889 (path `cam`), ffmpeg started on demand (`runOnDemand`, first frame in ~1-2 s, stopped 10 s after
@@ -43,8 +53,8 @@ cd frontend && npx tsc --noEmit -p . && npm run check-lint && npm run check-form
 cd server && ruff check . && ruff format --check .
 ```
 
-The local Poetry env may lack backend deps (e.g. `yaml`), so importing the full app locally can fail: test isolated
-logic with a minimal Flask app, or test on the Pi.
+With `poetry install` in `server/`, the full app runs locally on dummy hardware (`config.local.py`, a fresh DB from
+`poetry run db_init`): front on :3000, back on :5000, optional MediaMTX on :8889. Real hardware is only on the Pi.
 
 ## The Pi
 
