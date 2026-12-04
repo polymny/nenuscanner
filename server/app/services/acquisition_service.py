@@ -103,6 +103,18 @@ def running_acquisition_id() -> int | None:
     return _running_acquisition_id
 
 
+def fail_interrupted_acquisitions(session: Session) -> int:
+    """Marks FAILED the acquisitions left RUNNING by a server stop: no thread runs them any more. Their images are
+    kept until the user retries."""
+    count = (
+        session.query(Acquisition)
+        .filter(Acquisition.status == AcquisitionStatus.RUNNING)
+        .update({Acquisition.status: AcquisitionStatus.FAILED, Acquisition.current_step: None})
+    )
+    session.commit()
+    return count
+
+
 def run_acquisition(context: SseJobContext, acquisition_id: int) -> None:
     """Exécute l'acquisition pour l'identifiant donné en suivant son scénario."""
     global _running_acquisition_id

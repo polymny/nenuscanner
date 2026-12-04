@@ -29,6 +29,7 @@ from ..services.acquisition_service import (
     acquisition_scenario_load_options,
     acquisition_size_bytes,
     acquisition_thumbnail_url,
+    clear_acquisition_images,
     delete_acquisition,
     delete_pending_acquisitions,
     image_path_to_url,
@@ -383,6 +384,9 @@ class AcquisitionRunStartOrResumeController(MethodView):
             if acquisition.current_step is None:
                 abort(409, message='acquisition-not-resumable')
         else:
+            # A retry starts over: drop what an interrupted run left (a failure during a run already cleared it).
+            if acquisition.status == AcquisitionStatus.FAILED:
+                clear_acquisition_images(db_session, acquisition.id)
             acquisition.current_step = None
 
         acquisition.status = AcquisitionStatus.RUNNING

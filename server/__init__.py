@@ -1,3 +1,4 @@
+import logging
 import os
 
 from flask import Flask, send_file, send_from_directory
@@ -19,9 +20,20 @@ from .app.controllers.rig_controller import blp as rig_blp
 from .app.controllers.scenario_controller import blp as scenario_blp
 from .app.controllers.system_controller import blp as system_blp
 from .app.controllers.web_controller import blueprint as web_blueprint
+from .app.services.acquisition_service import fail_interrupted_acquisitions
 from .db import db_session
 
 app = Flask(__name__)
+logger = logging.getLogger(__name__)
+
+try:
+    if interrupted := fail_interrupted_acquisitions(db_session):
+        logger.warning('%d acquisition(s) interrupted by the last server stop marked as failed', interrupted)
+except OperationalError:
+    # No tables yet: `db_init` imports this package before creating them.
+    db_session.rollback()
+finally:
+    db_session.remove()
 
 # Allow the frontend dev server to call the Flask API during development.
 # (CORS headers are also needed for preflight OPTIONS requests.)
