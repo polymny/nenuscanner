@@ -13,6 +13,7 @@ import {
   useSetInspectModeShutterSpeed,
   useTurnInspectModePose,
 } from '@/api/mutations/inspect-mode.mutations';
+import { useIsAcquisitionRunning } from '@/api/queries/rig.queries';
 import InitializeCameraDialog, { isCameraNotInitialized } from '@/components/initialize-camera-dialog';
 
 /** How long each pose stays still before the next turn in pose inspect mode. */
@@ -24,6 +25,7 @@ const ScenarioInspectModeSync = () => {
   const leds = useWatch({ control, name: 'leds' });
   const posesCount = useWatch({ control, name: 'posesCount' });
   const [showInitializeDialog, setShowInitializeDialog] = useState(false);
+  const isAcquisitionRunning = useIsAcquisitionRunning();
 
   const handleInspectModeError = (message: string) => (error: AxiosError<ApiError>) => {
     if (isCameraNotInitialized(error)) {
@@ -87,6 +89,11 @@ const ScenarioInspectModeSync = () => {
       window.clearTimeout(timeoutId);
     };
   }, [activeInspectMode, posesCount, turnPoseMutation]);
+
+  // An acquisition started meanwhile (from another tab, for instance): hand the rig over to it.
+  useEffect(() => {
+    if (isAcquisitionRunning && activeInspectMode !== null) clearInspectMode();
+  }, [isAcquisitionRunning, activeInspectMode, clearInspectMode]);
 
   useEffect(() => {
     if (prevActiveInspectMode.current !== null && activeInspectMode === null) {

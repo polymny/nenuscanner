@@ -23,3 +23,9 @@ export const useGetRigState = (): UseQueryResult<RigState> => {
     refetchInterval: RIG_STATE_REFETCH_INTERVAL,
   });
 };
+
+/** True while an acquisition drives the rig: nothing else may touch it. */
+export const useIsAcquisitionRunning = (): boolean => {
+  const { data } = useGetRigState();
+  return (data?.runningAcquisitionId ?? null) !== null;
+};
