@@ -1,10 +1,19 @@
 import { useMemo } from 'react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
-import LedRow from './led-row';
+import LedColumn from './led-column';
+import InspectModeToggle from './inspect-mode-toggle';
+import {
+  ledInspectModeTarget,
+  parseLedValueFromInspectModeTarget,
+  useScenarioInspectMode,
+} from './scenario-inspect-mode-context';
 import type { UpsertScenarioPayload } from '@/schemas/scenario.schemas';
+import type { LedValue } from '@/types/led.types';
 import { FormLabel } from '@/components/ui/form';
-import { LED_VALUES } from '@/types/led.types';
+import { Separator } from '@/components/ui/separator';
+import { LEDS_COUNT, LED_SPECIAL_VALUES, LED_VALUES } from '@/types/led.types';
 import { useGetLedPowerValues } from '@/api/queries/led-power-value.queries';
+import { cn } from '@/lib/utils';
 
 interface LedsFormSectionProps {
   disabled?: boolean;
@@ -12,6 +21,7 @@ interface LedsFormSectionProps {
 
 const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
   const { data: powerOptions = [], isLoading } = useGetLedPowerValues();
+  const { activeInspectMode, startInspectMode, clearInspectMode } = useScenarioInspectMode();
   const form = useFormContext<UpsertScenarioPayload>();
   const ledsWatch = useWatch({
     control: form.control,
@@ -28,6 +38,20 @@ const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
     return map;
   }, [ledsWatch]);
 
+  const triedLed = parseLedValueFromInspectModeTarget(activeInspectMode);
+  const isTrying = triedLed !== null;
+  // A locked scenario can only be tried with its own LEDs, like its shutter speeds.
+  const canTry = (ledValue: LedValue) => !disabled || selectedByLedValue.has(ledValue);
+
+  const toggleTrial = () => {
+    if (isTrying) {
+      clearInspectMode();
+      return;
+    }
+    const first = LED_VALUES.find((ledValue) => selectedByLedValue.has(ledValue)) ?? LED_VALUES[0];
+    startInspectMode(ledInspectModeTarget(first));
+  };
+
   if (isLoading || powerOptions.length === 0) {
     return (
       <div className="flex w-3/4 flex-col gap-8 rounded-lg bg-white p-6 shadow-lg">
@@ -38,38 +62,58 @@ const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
   }
 
   const minPowerId = powerOptions[0].id;
+  const maxPowerId = powerOptions[powerOptions.length - 1].id;
+
+  const renderColumn = (ledValue: LedValue) => {
+    const selected = selectedByLedValue.get(ledValue);
+    // No slider for these two: "Aucune" is off, "Toutes" is at full power (the hardware cannot dim them all).
+    const fixedPowerId = ledValue === 'NO_LED' ? minPowerId : ledValue === 'ALL_LEDS' ? maxPowerId : undefined;
+
+    return (
+      <LedColumn
+        key={ledValue}
+        ledValue={ledValue}
+        powerOptions={powerOptions}
+        disabled={disabled}
+        isSelected={selected !== undefined}
+        powerId={selected?.powerId ?? fixedPowerId ?? minPowerId}
+        fieldIndex={selected?.index}
+        onToggle={(checked, currentPowerId) => {
+          if (checked) {
+            appendLed({ value: ledValue, powerId: fixedPowerId ?? currentPowerId });
+            return;
+          }
+          if (selected) {
+            removeLed(selected.index);
+          }
+        }}
+        isTrying={isTrying}
+        isTried={triedLed === ledValue}
+        canTry={canTry(ledValue)}
+        onTry={() => startInspectMode(ledInspectModeTarget(ledValue))}
+      />
+    );
+  };
 
   return (
-    <div className="flex w-3/4 flex-col gap-8 rounded-lg bg-white p-6 shadow-lg">
-      <h3 className="text-brand-600">Gestion des LEDs</h3>
+    <div
+      className={cn(
+        'flex w-3/4 flex-col gap-8 rounded-lg border border-transparent bg-white p-6 shadow-lg transition-colors',
+        isTrying && 'border-warning-400 bg-warning-50/50'
+      )}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <h3 className="text-brand-600">Gestion des LEDs</h3>
+        <InspectModeToggle active={isTrying} onToggle={toggleTrial} />
+      </div>
       <div className="flex flex-col gap-3">
-        <FormLabel>Veuillez sélectionner au moins une LED à utiliser</FormLabel>
-        <div className="grid grid-cols-3 gap-6">
-          {LED_VALUES.map((ledValue) => {
-            const selected = selectedByLedValue.get(ledValue);
-            const isNoLed = ledValue === 'NO_LED';
-
-            return (
-              <LedRow
-                key={ledValue}
-                ledValue={ledValue}
-                powerOptions={powerOptions}
-                disabled={disabled}
-                isSelected={selected !== undefined}
-                powerId={selected?.powerId ?? minPowerId}
-                fieldIndex={selected?.index}
-                onToggle={(checked, currentPowerId) => {
-                  if (checked) {
-                    appendLed({ value: ledValue, powerId: isNoLed ? minPowerId : currentPowerId });
-                    return;
-                  }
-                  if (selected) {
-                    removeLed(selected.index);
-                  }
-                }}
-              />
-            );
-          })}
+        <FormLabel>
+          {isTrying ? 'Cliquez sur une LED pour l’essayer' : 'Veuillez sélectionner au moins une LED à utiliser'}
+        </FormLabel>
+        <div className="flex justify-between gap-2">
+          {LED_VALUES.slice(0, LEDS_COUNT).map(renderColumn)}
+          <Separator className="mx-1" orientation="vertical" />
+          {LED_SPECIAL_VALUES.map(renderColumn)}
         </div>
       </div>
     </div>

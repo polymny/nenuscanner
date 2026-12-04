@@ -16,6 +16,7 @@ interface ScenarioInspectModeContextValue {
   shutterSpeedPreviewValue: number | null;
   isInspectModeActive: (target: ScenarioInspectModeTarget) => boolean;
   toggleInspectMode: (target: ScenarioInspectModeTarget) => void;
+  startInspectMode: (target: ScenarioInspectModeTarget) => void;
   clearInspectMode: () => void;
   setShutterSpeedPreviewValue: (value: number | null) => void;
 }
@@ -32,6 +33,7 @@ export const ScenarioInspectModeProvider = ({ children }: { children: ReactNode 
       shutterSpeedPreviewValue,
       isInspectModeActive: (target) => activeInspectMode === target,
       toggleInspectMode: (target) => setActiveInspectMode((current) => (current === target ? null : target)),
+      startInspectMode: setActiveInspectMode,
       clearInspectMode: () => setActiveInspectMode(null),
       setShutterSpeedPreviewValue,
     }),

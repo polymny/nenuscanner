@@ -7,7 +7,7 @@ import { API_URL } from '@/lib/environment';
 
 export interface InspectModeLedPayload {
   value: LedValue;
-  powerId: number;
+  powerId?: number;
 }
 
 export const setInspectModeLed = async (payload: InspectModeLedPayload) => {
