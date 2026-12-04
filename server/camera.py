@@ -1,9 +1,10 @@
 """Camera driving the captures: gphoto2 on the rig, a dummy one elsewhere (`config.CAMERA`)."""
 
+import math
 import time
 from pathlib import Path
 
-from . import config
+from . import config, leds, turntable
 from .app.services import exiftool_service, gphoto2_service
 
 
@@ -62,6 +63,23 @@ _SETTINGS_KEYS = {
 }
 
 
+def _draw_rig(draw, led_values: list[float], angle: int, center: tuple[int, int]) -> None:
+    """LEDs on a ring around the plate like the rig panel (LED 1 at the top, clockwise), plate marker at its angle."""
+    cx, cy = center
+
+    def polar(radius: float, degrees: float) -> tuple[float, float]:
+        rad = math.radians(degrees - 90)
+        return cx + radius * math.cos(rad), cy + radius * math.sin(rad)
+
+    draw.ellipse((cx - 100, cy - 100, cx + 100, cy + 100), fill='dimgray', outline='white', width=3)
+    draw.line((polar(60, angle), polar(100, angle)), fill='orange', width=8)
+    draw.text((cx, cy), f'{angle}°', fill='white', font_size=36, anchor='mm')
+    for index, value in enumerate(led_values):
+        x, y = polar(175, 360 * index / len(led_values))
+        draw.ellipse((x - 22, y - 22, x + 22, y + 22), fill='gold' if value > 0 else 'dimgray', outline='white')
+        draw.text((x, y), str(index + 1), fill='black' if value > 0 else 'white', font_size=20, anchor='mm')
+
+
 class DummyCamera(Camera):
     # Raw and preview are the same JPEG.
     raw_extension = 'jpg'
@@ -75,10 +93,21 @@ class DummyCamera(Camera):
         # Lazy: Pillow is a dev dependency only.
         from PIL import Image, ImageDraw
 
+        # What the rig actually does at shot time, so that a simulated acquisition can be checked photo by photo.
+        led_values = leds.get().values()
+        angle = turntable.get().angle
         time.sleep(self.capture_delay_seconds)
+
         image = Image.new('RGB', (800, 600), 'gray')
-        text = f'{Path(raw_path).stem}\n\nshutter {shutterspeed:g} s\nISO {iso:g}\nf/{aperture:g}'
-        ImageDraw.Draw(image).multiline_text((40, 40), text, fill='white', font_size=40)
+        draw = ImageDraw.Draw(image)
+        lit = ', '.join(str(i + 1) for i, value in enumerate(led_values) if value > 0) or 'none'
+        text = '\n'.join(
+            [Path(raw_path).stem, '', f'shutter {shutterspeed:g} s', f'ISO {iso:g}', f'f/{aperture:g}', '']
+            + [f'LEDs {lit}', f'plate {angle}°']
+        )
+        draw.multiline_text((30, 30), text, fill='white', font_size=26)
+        _draw_rig(draw, led_values, angle, center=(570, 330))
+
         Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
         image.save(raw_path, 'JPEG')
         if preview_path != raw_path:
