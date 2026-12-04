@@ -12,14 +12,7 @@ from ..services.camera_settings_service import (
     persist_current_camera_settings,
     refresh_available_camera_values,
 )
-from ..services.exiftool_service import write_jpeg_preview_from_raw
-from ..services.gphoto2_service import (
-    capture_raw_to_file,
-    set_camera_setting,
-    set_focus_area,
-    trigger_autofocus,
-)
-from ... import config
+from ... import camera
 from ...db import db_session
 
 logger = logging.getLogger(__name__)
@@ -42,7 +35,7 @@ class CameraSettingsController(MethodView):
     def patch(self, payload):
         """Applique un réglage caméra (ISO, temps de pose ou ouverture) et persiste l'état courant en DB."""
         try:
-            set_camera_setting(payload['setting'], payload['value'])
+            camera.get().set_setting(payload['setting'], payload['value'])
             persist_current_camera_settings(db_session)
             db_session.commit()
 
@@ -75,7 +68,7 @@ class CameraAutofocusController(MethodView):
     @blp.response(204)
     def post(self):
         """Déclenche l'autofocus de la caméra."""
-        trigger_autofocus()
+        camera.get().autofocus()
 
 
 @blp.route('/focus-area')
@@ -84,7 +77,7 @@ class CameraFocusAreaController(MethodView):
     @blp.response(204)
     def post(self, payload):
         """Déplace la zone AF (format 3:2) puis déclenche l'autofocus."""
-        set_focus_area(payload['x'], payload['y'])
+        camera.get().set_focus_area(payload['x'], payload['y'])
 
 
 @blp.route('/calibration-capture')
@@ -92,9 +85,6 @@ class CameraCalibrationCaptureController(MethodView):
     @blp.response(200)
     def post(self):
         """Capture une photo pour chaque temps de pose disponible sur la caméra."""
-        if config.CAMERA != 'real':
-            abort(400, 'camera-not-available')
-
         try:
             settings = get_camera_settings(db_session)
         except ValueError as error:
@@ -106,28 +96,27 @@ class CameraCalibrationCaptureController(MethodView):
         session_dir = SERVER_ROOT / 'data' / 'camera_calibration' / datetime.now().strftime('%Y%m%d-%H%M%S')
         session_dir.mkdir(parents=True, exist_ok=True)
 
-        raw_ext = getattr(config, 'CAMERA_RAW_EXTENSION', 'nef')
+        cam = camera.get()
         images: list[dict] = []
 
         for index, shutter_speed in enumerate(shutter_speeds, start=1):
             label = f'{float(shutter_speed):g}'.replace('.', '_')
             base = f'{index:03d}-shutter-{label}'
-            raw_path = session_dir / f'{base}.{raw_ext}'
+            raw_path = session_dir / f'{base}.{cam.raw_extension}'
             preview_path = session_dir / f'{base}.jpg'
 
-            capture_raw_to_file(
+            cam.capture(
                 str(raw_path),
-                shutterspeed_value=float(shutter_speed),
-                iso_value=iso_value,
-                aperture_value=aperture_value,
+                str(preview_path),
+                shutterspeed=float(shutter_speed),
+                iso=iso_value,
+                aperture=aperture_value,
             )
-            write_jpeg_preview_from_raw(str(raw_path), str(preview_path))
-            saved_raw_path = raw_path
 
             images.append(
                 {
                     'shutterSpeed': float(shutter_speed),
-                    'rawPath': str(saved_raw_path.relative_to(SERVER_ROOT)),
+                    'rawPath': str(raw_path.relative_to(SERVER_ROOT)),
                     'previewPath': str(preview_path.relative_to(SERVER_ROOT)),
                 }
             )

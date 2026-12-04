@@ -7,7 +7,7 @@ import type { AxiosError } from 'axios';
 import type { ApiError } from '@/lib/api-types';
 import { useChangeCamera } from '@/api/mutations/camera.mutations';
 import { useGetCameraSettings } from '@/api/queries/camera.queries';
-import InitializeCameraDialog, { isCameraNotInitialized, isNotRealCamera } from '@/components/initialize-camera-dialog';
+import InitializeCameraDialog, { isCameraNotInitialized } from '@/components/initialize-camera-dialog';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useMediamtxPlayerUrl } from '@/lib/mediamtx';
@@ -23,11 +23,7 @@ function RouteComponent() {
     onSuccess: () => {
       toast.success('Caméra mise à jour.');
     },
-    onError: (changeError) => {
-      if (isNotRealCamera(changeError)) {
-        toast.error('Une caméra réelle est requise pour changer les réglages.');
-        return;
-      }
+    onError: () => {
       toast.error('Impossible de mettre à jour la caméra.');
     },
   });

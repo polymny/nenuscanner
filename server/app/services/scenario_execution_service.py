@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import time
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, joinedload
 
-from .exiftool_service import write_jpeg_preview_from_raw
-from .gphoto2_service import capture_raw_to_file
 from .sse_job_runner import JobCancelled, SseJobContext
 from ..constants.leds import LEDS_COUNT
 from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
@@ -16,10 +13,7 @@ from ..models.acquisition import Acquisition, AcquisitionStatus
 from ..models.acquisition_image import AcquisitionImage
 from ..models.scenario import Scenario, ScenarioLED, ScenarioShutterSpeed
 from ..paths import SERVER_ROOT
-from ... import config, leds, turntable
-
-STEP_DELAY_SECONDS = 1
-POC_IMAGE_SIZE = '800/600'
+from ... import camera, config, leds, turntable
 
 
 class AcquisitionPaused(Exception):
@@ -243,8 +237,7 @@ def execute_scenario(
 
         base = f'image-r{step.pose_index}-l{step.led.id}-s{step.shutter_speed.id}-{step.step_index:04d}'
         preview_relative_path = image_relative_path(acquisition_id, f'{base}.jpg')
-        raw_ext = getattr(config, 'CAMERA_RAW_EXTENSION', 'nef')  # repli sur l'extension RAW Nikon
-        raw_relative_path = image_relative_path(acquisition_id, f'{base}.{raw_ext}')
+        raw_relative_path = image_relative_path(acquisition_id, f'{base}.{camera.get().raw_extension}')
 
         cam = acquisition.camera_settings
         effective_shutter_speed = float(cam.absolute_shutter_speed_value.value) * float(
@@ -254,21 +247,13 @@ def execute_scenario(
         if step.led.led_value == 'ALL_LEDS':
             effective_shutter_speed /= LEDS_COUNT
 
-        if config.CAMERA == 'real':
-            raw_file_path = str(SERVER_ROOT / raw_relative_path)
-            preview_file_path = str(SERVER_ROOT / preview_relative_path)
-            capture_raw_to_file(
-                raw_file_path,
-                shutterspeed_value=effective_shutter_speed,
-                iso_value=float(cam.iso_value.value),
-                aperture_value=float(cam.aperture_value.value),
-            )
-            write_jpeg_preview_from_raw(raw_file_path, preview_file_path)
-        else:
-            seed = f'nenuscanner-{acquisition_id}-r{step.pose_index}-l{step.led.id}-s{step.shutter_speed.id}'
-            source_url = f'https://picsum.photos/seed/{seed}/{POC_IMAGE_SIZE}'
-            urllib.request.urlretrieve(source_url, SERVER_ROOT / preview_relative_path)
-            raw_relative_path = preview_relative_path
+        camera.get().capture(
+            str(SERVER_ROOT / raw_relative_path),
+            str(SERVER_ROOT / preview_relative_path),
+            shutterspeed=effective_shutter_speed,
+            iso=float(cam.iso_value.value),
+            aperture=float(cam.aperture_value.value),
+        )
 
         nearest_shutter = min(
             session.query(AbsoluteShutterSpeedValue).all(),
@@ -302,8 +287,5 @@ def execute_scenario(
 
         if _is_end_of_pose_block(step) and acquisition.automatic_pose_change:
             plate.turn(_pose_step_degrees(step.pose_index, scenario.poses_count))
-
-        if step.step_index < total and config.CAMERA != 'real':
-            time.sleep(STEP_DELAY_SECONDS)
 
     gpio_leds.off()

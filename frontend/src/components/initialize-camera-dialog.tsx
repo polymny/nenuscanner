@@ -17,10 +17,6 @@ export function isCameraNotInitialized(error: AxiosError<ApiError> | null | unde
   return error?.response?.data.message === 'camera-not-initialized';
 }
 
-export function isNotRealCamera(error: AxiosError<ApiError> | null | undefined) {
-  return error?.response?.data.message === 'not-real-camera';
-}
-
 interface InitializeCameraDialogProps {
   open: boolean;
   onInitialized?: () => void;
@@ -32,11 +28,7 @@ export default function InitializeCameraDialog({ open, onInitialized }: Initiali
       toast.success('Caméra initialisée.');
       onInitialized?.();
     },
-    onError: (error) => {
-      if (isNotRealCamera(error)) {
-        toast.error('Une caméra réelle est requise pour initialiser les réglages.');
-        return;
-      }
+    onError: () => {
       toast.error("Impossible d'initialiser la caméra.");
     },
   });

@@ -20,6 +20,8 @@ pyyaml = "^6.0.3"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.15.11"
+# DummyCamera renders its captures with Pillow.
+pillow = "^12.0"
 
 [tool.poetry.scripts]
 nenuscanner = "server.__main__:main"

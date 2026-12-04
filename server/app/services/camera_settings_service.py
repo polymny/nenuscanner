@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from .gphoto2_service import get_gphoto2_camera_settings
 from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from ..models.aperture_value import ApertureValue
 from ..models.camera_settings import CameraSettings
 from ..models.iso_value import IsoValue
-from ... import config
+from ... import camera
 
 
 def _nearest_value_id(session: Session, model: type, value: float) -> int:
@@ -19,12 +18,12 @@ def _nearest_value_id(session: Session, model: type, value: float) -> int:
 
 
 def _current_ids_from_camera(session: Session) -> dict[str, int]:
-    camera = get_gphoto2_camera_settings()
+    settings = camera.get().get_settings()
     return {
-        'aperture_value_id': _nearest_value_id(session, ApertureValue, camera['currentApertureValue']),
-        'iso_value_id': _nearest_value_id(session, IsoValue, camera['currentIsoValue']),
+        'aperture_value_id': _nearest_value_id(session, ApertureValue, settings['currentApertureValue']),
+        'iso_value_id': _nearest_value_id(session, IsoValue, settings['currentIsoValue']),
         'absolute_shutter_speed_value_id': _nearest_value_id(
-            session, AbsoluteShutterSpeedValue, camera['currentShutterSpeedValue']
+            session, AbsoluteShutterSpeedValue, settings['currentShutterSpeedValue']
         ),
     }
 
@@ -92,16 +91,13 @@ def snapshot_current_camera_settings(session: Session) -> CameraSettings:
 
 
 def refresh_available_camera_values(session: Session) -> None:
-    """Vide puis remplit les tables de valeurs caméra depuis l'appareil réel."""
-    if config.CAMERA != 'real':
-        raise ValueError('not-real-camera')
-
+    """Vide puis remplit les tables de valeurs caméra depuis l'appareil connecté."""
     session.query(ApertureValue).delete()
     session.query(IsoValue).delete()
     session.query(AbsoluteShutterSpeedValue).delete()
     session.flush()
 
-    settings = get_gphoto2_camera_settings()
+    settings = camera.get().get_settings()
     for model, values_key in (
         (ApertureValue, 'apertureValues'),
         (IsoValue, 'isoValues'),
