@@ -12,6 +12,8 @@ TURNTABLE_SERIAL_PORT = '/dev/ttyAMA0'
 # TURNTABLE_FTDI_URL = 'ftdi://ftdi:232h:FT232H_MOTOR/1'
 # TURNTABLE_SPEED = 5  # degrees per second
 # TURNTABLE_RAMP_STEPS = 200
+# Wait after each automatic plate turn during an acquisition, before the next shot.
+# TURNTABLE_SETTLE_SECONDS = 5
 CAMERA = 'real'
 # Lets the UI power the machine off (POST /system/shutdown). Leave unset on development machines.
 ALLOW_SHUTDOWN = True

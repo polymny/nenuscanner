@@ -16,6 +16,9 @@ from ..models.scenario import Scenario, ScenarioLED, ScenarioShutterSpeed
 from ..paths import SERVER_ROOT
 from ... import camera, config, leds, turntable
 
+# Wait after each automatic plate turn, before the next shot (`TURNTABLE_SETTLE_SECONDS` in config.py).
+DEFAULT_TURNTABLE_SETTLE_SECONDS = 5
+
 
 class AcquisitionPaused(Exception):
     """Levée lorsqu'une acquisition avec poses manuelles est mise en pause."""
@@ -298,5 +301,9 @@ def execute_scenario(
 
         if _is_end_of_pose_block(step) and acquisition.automatic_pose_change:
             plate.turn(_pose_step_degrees(step.pose_index, scenario.poses_count))
+            # Lets the plate and the artifact stop swinging before the next shot. None after the last pose: the plate
+            # only goes back to its start.
+            if step is not steps_to_run[-1]:
+                time.sleep(getattr(config, 'TURNTABLE_SETTLE_SECONDS', DEFAULT_TURNTABLE_SETTLE_SECONDS))
 
     gpio_leds.off()
