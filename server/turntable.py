@@ -25,10 +25,22 @@ DEFAULT_FAN_SPEED = 100
 
 
 class Turntable:
+    # No encoder: the angle is counted from the turns made since the service started, in [0, 360).
+    angle = 0
+    moving = False
+
     def power_off(self) -> None:
         pass
 
     def turn(self, degrees: int) -> None:
+        self.moving = True
+        try:
+            self._turn(degrees)
+            self.angle = (self.angle + degrees) % 360
+        finally:
+            self.moving = False
+
+    def _turn(self, degrees: int) -> None:
         pass
 
     def close(self) -> None:
@@ -39,8 +51,10 @@ class DummyTurntable(Turntable):
     def power_off(self) -> None:
         logger.info('DummyTurntable: DRV0, FAN0')
 
-    def turn(self, degrees: int) -> None:
+    def _turn(self, degrees: int) -> None:
         logger.info('DummyTurntable: TURN%d', degrees)
+        # Same speed as the real plate (SPEED5, i.e. 30 degrees per second).
+        time.sleep(abs(degrees) / 30)
 
 
 class SerialTurntable(Turntable):
@@ -89,7 +103,7 @@ class SerialTurntable(Turntable):
         with self._lock:
             self._set_power(False)
 
-    def turn(self, degrees: int) -> None:
+    def _turn(self, degrees: int) -> None:
         """Rotates and waits for the end of the move, then powers the driver and fan off: they vibrate, and nothing
         must move during shots."""
         with self._lock:

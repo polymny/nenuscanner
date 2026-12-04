@@ -15,6 +15,7 @@ from .app.controllers.led_power_value_controller import blp as led_power_value_b
 from .app.controllers.profile_controller import blp as profile_blp
 from .app.controllers.relative_shutter_speed_value_controller import blp as relative_shutter_speed_value_blp
 from .app.controllers.rig_configuration_controller import blp as rig_configuration_blp
+from .app.controllers.rig_controller import blp as rig_blp
 from .app.controllers.scenario_controller import blp as scenario_blp
 from .app.controllers.system_controller import blp as system_blp
 from .app.controllers.web_controller import blueprint as web_blueprint
@@ -72,6 +73,7 @@ api.register_blueprint(relative_shutter_speed_value_blp, url_prefix='/relative-s
 api.register_blueprint(profile_blp, url_prefix='/profile')
 api.register_blueprint(scenario_blp, url_prefix='/scenario')
 api.register_blueprint(rig_configuration_blp, url_prefix='/rig-configuration')
+api.register_blueprint(rig_blp, url_prefix='/rig')
 api.register_blueprint(system_blp, url_prefix='/system')
 
 

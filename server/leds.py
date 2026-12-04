@@ -14,6 +14,10 @@ class Leds:
     def off(self):
         pass
 
+    def values(self) -> list[float]:
+        """Brightness of each LED in [0, 1], in `config.LEDS_UUIDS` order."""
+        return [led.value for led in self.leds]
+
 
 class GpioLed:
     def __init__(self, gpio_pin: int):
@@ -26,8 +30,8 @@ class GpioLed:
         self.off()
 
     def set_value(self, value: float):
-        value = min(1.0, max(0.0, value))
-        self.led.value = 1.0 - GPIO_LED_MAX_PWM_VALUE * value
+        self.value = min(1.0, max(0.0, value))
+        self.led.value = 1.0 - GPIO_LED_MAX_PWM_VALUE * self.value
 
     def on(self):
         self.set_value(1)

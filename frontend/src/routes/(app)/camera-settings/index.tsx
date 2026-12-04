@@ -3,6 +3,7 @@ import { Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import CameraLivePreview from './-components/camera-live-preview';
 import CameraSettingsForm from './-components/camera-settings-form';
+import RigPanel from './-components/rig-panel';
 import type { AxiosError } from 'axios';
 import type { ApiError } from '@/lib/api-types';
 import { useChangeCamera } from '@/api/mutations/camera.mutations';
@@ -50,8 +51,9 @@ function RouteComponent() {
         <CameraSettingsForm isPending={isPending} isError={isError && !showInitializeDialog} settings={settings} />
         <Separator orientation="vertical" />
 
-        <div className="flex w-1/2 flex-col items-center p-10">
+        <div className="flex w-1/2 flex-col items-center gap-10 p-10">
           <CameraLivePreview playerUrl={playerUrl} />
+          <RigPanel />
         </div>
       </div>
       <InitializeCameraDialog open={showInitializeDialog} />
