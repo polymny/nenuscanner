@@ -2,9 +2,9 @@ import { Link, createFileRoute } from '@tanstack/react-router';
 import { Camera, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import CameraLivePreview from './-components/camera-live-preview';
-import AbsoluteLedPowers from './-components/absolute-led-powers';
 import CameraSettingsForm from './-components/camera-settings-form';
-import RigPanel from './-components/rig-panel';
+import LedsPanel from './-components/leds-panel';
+import TurntablePanel from './-components/turntable-panel';
 import type { AxiosError } from 'axios';
 import type { ApiError } from '@/lib/api-types';
 import { useChangeCamera } from '@/api/mutations/camera.mutations';
@@ -70,8 +70,8 @@ function RouteComponent() {
       )}
       <div className="mt-16 flex w-full flex-1 gap-6">
         <div className="flex w-1/2 flex-col gap-10 p-10">
-          <RigPanel isLocked={isLocked} />
-          <AbsoluteLedPowers absoluteLedPowers={settings.absoluteLedPowers} isLocked={isLocked} />
+          <TurntablePanel isLocked={isLocked} />
+          <LedsPanel absoluteLedPowers={settings.absoluteLedPowers} isLocked={isLocked} />
         </div>
         <Separator orientation="vertical" />
 

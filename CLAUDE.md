@@ -20,8 +20,8 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     angle at shot time.
   - Rig state: LEDs report their brightness (`Leds.values()`); the turntable tracks `moving` and an `angle` counted
     from the turns made since the server started (no encoder). `/rig` serves the state and drives the rig directly
-    (rig panel on the camera page). LEDs are one, all or none, like in scenarios: switching one on switches the
-    others off.
+    (turntable and LED panels on the camera page). LEDs are one, all or none, like in scenarios: switching one on
+    switches the others off.
   - Exposure model, the same for shutter speeds and LED powers: absolute values in the camera settings (camera page:
     `absolute_shutter_speed_value`, `absolute_led_power`, one row per LED, always) × relative values in the scenario
     (`relative_shutter_speed_value`, `relative_led_power_value`). Camera settings are copied for each acquisition, so
@@ -86,7 +86,7 @@ With `poetry install` in `server/`, the full app runs locally on dummy hardware 
   service access to it. It must be plugged in USB (serial `FT232H_MOTOR`), not on the old plate's serial port. A
   positive angle turns clockwise seen from above (checked on 2026-12-04). The EMC2301 fan starts at 100 % on power-up
   until the driver connects. The service holds the bridge: stop it before probing with pyftdi by hand.
-- Both plates report `connected` in `/rig/state` (rig panel: "Plateau non connecté"): the serial one from its last
+- Both plates report `connected` in `/rig/state` (turntable panel: "Plateau non connecté"): the serial one from its last
   command, the FT232H one retries the USB bridge every 5 s while polled, so plugging it in is noticed.
 - Services: `systemctl --user {status,restart} nenuscanner|mediamtx`, logs with `journalctl --user -u <unit>`.
   The backend also restarts MediaMTX via `POST /camera/restart-stream`.
