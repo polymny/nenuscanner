@@ -16,6 +16,8 @@ class RigStateSchema(Schema):
     # Brightness in [0, 1] of LEDs 1..N.
     leds = fields.List(fields.Float(), required=True)
     turntable = fields.Nested(RigTurntableStateSchema, required=True)
+    # The rig must not be touched while an acquisition runs.
+    runningAcquisitionId = fields.Integer(required=True, allow_none=True)
 
 
 class RigLedUpdateSchema(Schema):

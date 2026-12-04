@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { Camera } from 'lucide-react';
+import { Link, createFileRoute } from '@tanstack/react-router';
+import { Camera, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import CameraLivePreview from './-components/camera-live-preview';
 import CameraSettingsForm from './-components/camera-settings-form';
@@ -8,7 +8,9 @@ import type { AxiosError } from 'axios';
 import type { ApiError } from '@/lib/api-types';
 import { useChangeCamera } from '@/api/mutations/camera.mutations';
 import { useGetCameraSettings } from '@/api/queries/camera.queries';
+import { useGetRigState } from '@/api/queries/rig.queries';
 import InitializeCameraDialog, { isCameraNotInitialized } from '@/components/initialize-camera-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useMediamtxPlayerUrl } from '@/lib/mediamtx';
@@ -20,6 +22,8 @@ export const Route = createFileRoute('/(app)/camera-settings/')({
 function RouteComponent() {
   const playerUrl = useMediamtxPlayerUrl();
   const { data, error, isPending, isError } = useGetCameraSettings();
+  const runningAcquisitionId = useGetRigState().data?.runningAcquisitionId ?? null;
+  const isLocked = runningAcquisitionId !== null;
   const { mutate: changeCamera } = useChangeCamera({
     onSuccess: () => {
       toast.success('Caméra mise à jour.');
@@ -47,13 +51,33 @@ function RouteComponent() {
           Changer de caméra
         </Button>
       </div>
+      {isLocked && (
+        <Alert variant="warning">
+          <Lock className="size-4" />
+          <AlertDescription>
+            Une acquisition est en cours : les réglages et le banc sont verrouillés jusqu&apos;à sa fin.{' '}
+            <Link
+              className="font-medium underline"
+              params={{ 'acquisition-id': String(runningAcquisitionId) }}
+              to="/acquisitions/$acquisition-id"
+            >
+              Voir l&apos;acquisition
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="mt-16 flex w-full flex-1 gap-6">
-        <CameraSettingsForm isPending={isPending} isError={isError && !showInitializeDialog} settings={settings} />
+        <CameraSettingsForm
+          isError={isError && !showInitializeDialog}
+          isLocked={isLocked}
+          isPending={isPending}
+          settings={settings}
+        />
         <Separator orientation="vertical" />
 
         <div className="flex w-1/2 flex-col items-center gap-10 p-10">
-          <CameraLivePreview playerUrl={playerUrl} />
-          <RigPanel />
+          <CameraLivePreview isLocked={isLocked} playerUrl={playerUrl} />
+          <RigPanel isLocked={isLocked} />
         </div>
       </div>
       <InitializeCameraDialog open={showInitializeDialog} />

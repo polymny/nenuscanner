@@ -18,7 +18,11 @@ function ledPosition(index: number, count: number) {
   };
 }
 
-const RigPanel = memo(function RigPanel() {
+interface RigPanelProps {
+  isLocked: boolean;
+}
+
+const RigPanel = memo(function RigPanel({ isLocked }: RigPanelProps) {
   const { data: state, isError } = useGetRigState();
   const [degrees, setDegrees] = useState('30');
 
@@ -36,17 +40,18 @@ const RigPanel = memo(function RigPanel() {
   const step = Number(degrees);
   const isStepValid = Number.isInteger(step) && step >= 1 && step <= 360;
   const isMoving = isTurning || state?.turntable.moving === true;
+  const isDisabled = !state || isLocked;
 
   return (
     <div className="flex w-full flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-gray-950">Banc</h3>
         <div className="flex gap-2">
-          <Button disabled={!state} onClick={() => setLed({ on: true })} size="sm" type="button" variant="outline">
+          <Button disabled={isDisabled} onClick={() => setLed({ on: true })} size="sm" type="button" variant="outline">
             <Lightbulb className="size-4" />
             Tout allumer
           </Button>
-          <Button disabled={!state} onClick={() => setLed({ on: false })} size="sm" type="button" variant="outline">
+          <Button disabled={isDisabled} onClick={() => setLed({ on: false })} size="sm" type="button" variant="outline">
             <LightbulbOff className="size-4" />
             Tout éteindre
           </Button>
@@ -75,8 +80,9 @@ const RigPanel = memo(function RigPanel() {
             <button
               aria-label={label}
               aria-pressed={isOn}
+              disabled={isLocked}
               className={cn(
-                'absolute flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-sm font-medium transition-colors',
+                'absolute flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                 isOn
                   ? 'border-amber-400 bg-amber-300 text-amber-950 shadow-[0_0_12px_rgba(251,191,36,0.8)]'
                   : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-100'
@@ -96,7 +102,7 @@ const RigPanel = memo(function RigPanel() {
       <div className="flex items-center justify-center gap-2">
         <Button
           aria-label="Tourner dans le sens antihoraire"
-          disabled={!state || isMoving || !isStepValid}
+          disabled={isDisabled || isMoving || !isStepValid}
           onClick={() => turn(-step)}
           size="icon"
           title="Tourner dans le sens antihoraire"
@@ -108,6 +114,7 @@ const RigPanel = memo(function RigPanel() {
         <div className="flex items-center gap-1">
           <Input
             aria-label="Angle de rotation en degrés"
+            disabled={isLocked}
             className="w-20 text-center"
             max={360}
             min={1}
@@ -119,7 +126,7 @@ const RigPanel = memo(function RigPanel() {
         </div>
         <Button
           aria-label="Tourner dans le sens horaire"
-          disabled={!state || isMoving || !isStepValid}
+          disabled={isDisabled || isMoving || !isStepValid}
           onClick={() => turn(step)}
           size="icon"
           title="Tourner dans le sens horaire"

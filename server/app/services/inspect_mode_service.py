@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from .acquisition_service import running_acquisition_id
 from .camera_settings_service import get_current_camera_settings
 from ..models.acquisition import Acquisition, AcquisitionStatus
 from ... import camera, config, leds, turntable
@@ -53,6 +54,9 @@ def set_shutter_speed_inspect_mode(session: Session, relative_value: float) -> N
 
 
 def leave_inspect_mode(session: Session) -> None:
+    # Leaving a page during an acquisition must not switch its LEDs off: it would not switch them back on.
+    if running_acquisition_id() is not None:
+        return
     leds.get().off()
 
     # if config.CAMERA == 'real':

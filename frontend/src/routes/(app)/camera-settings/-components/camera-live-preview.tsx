@@ -6,10 +6,11 @@ import RestartStreamButton from '@/components/restart-stream-button';
 import { FOCUS_AREA_CROP_X, FOCUS_AREA_NORM_HEIGHT, FOCUS_AREA_NORM_WIDTH } from '@/types/camera.types';
 
 interface CameraLivePreviewProps {
+  isLocked: boolean;
   playerUrl: string;
 }
 
-const CameraLivePreview = memo(function CameraLivePreview({ playerUrl }: CameraLivePreviewProps) {
+const CameraLivePreview = memo(function CameraLivePreview({ isLocked, playerUrl }: CameraLivePreviewProps) {
   const { mutate: setFocusAreaMutation, isPending: isSettingFocus } = useSetCameraFocusArea({
     onSuccess: () => {
       toast.success('Zone de mise au point appliquée.');
@@ -41,7 +42,11 @@ const CameraLivePreview = memo(function CameraLivePreview({ playerUrl }: CameraL
   return (
     <div className="flex w-full flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-gray-600">Cliquez sur l&apos;aperçu pour choisir le point de mise au point.</p>
+        <p className="text-sm text-gray-600">
+          {isLocked
+            ? 'Mise au point verrouillée pendant l’acquisition.'
+            : 'Cliquez sur l’aperçu pour choisir le point de mise au point.'}
+        </p>
         <RestartStreamButton />
       </div>
       <div className="relative aspect-video w-full overflow-hidden rounded-md bg-gray-100">
@@ -51,7 +56,7 @@ const CameraLivePreview = memo(function CameraLivePreview({ playerUrl }: CameraL
           src={playerUrl}
           title="Flux live MediaMTX"
         />
-        {isSettingFocus ? (
+        {isLocked ? null : isSettingFocus ? (
           <div aria-busy className="absolute inset-0 flex cursor-wait items-center justify-center bg-gray-900/45">
             <span className="rounded-md bg-gray-950/70 px-3 py-1.5 text-sm text-white">Mise au point en cours…</span>
           </div>

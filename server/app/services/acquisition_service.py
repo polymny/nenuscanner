@@ -95,8 +95,18 @@ def acquisition_thumbnail_url(images: list[AcquisitionImage]) -> str | None:
     return image_path_to_url(best.preview_path)
 
 
+# Set while an acquisition thread runs. Unlike the RUNNING status in DB, it cannot stay stuck after a server restart.
+_running_acquisition_id: int | None = None
+
+
+def running_acquisition_id() -> int | None:
+    return _running_acquisition_id
+
+
 def run_acquisition(context: SseJobContext, acquisition_id: int) -> None:
     """Exécute l'acquisition pour l'identifiant donné en suivant son scénario."""
+    global _running_acquisition_id
+    _running_acquisition_id = acquisition_id
     session = db_session()
     try:
         acquisition = session.get(Acquisition, acquisition_id)
@@ -137,6 +147,7 @@ def run_acquisition(context: SseJobContext, acquisition_id: int) -> None:
         leds.guard_off()
         session.close()
         db_session.remove()
+        _running_acquisition_id = None
 
 
 def delete_acquisition_files(acquisition_id: int) -> None:

@@ -4,31 +4,26 @@ import { toast } from 'sonner';
 import CameraSettingSlider from './camera-setting-slider';
 import type { CameraSettings } from '@/types/camera.types';
 import { useTriggerCameraAutofocus, useUpdateCameraSetting } from '@/api/mutations/camera.mutations';
-import {
-  leaveInspectMode,
-  sendLeaveInspectModeOnPageExit,
-  useSetInspectModeLed,
-} from '@/api/mutations/inspect-mode.mutations';
+import { leaveInspectMode, sendLeaveInspectModeOnPageExit } from '@/api/mutations/inspect-mode.mutations';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 
 interface CameraSettingsFormProps {
   isPending: boolean;
   isError: boolean;
+  isLocked: boolean;
   settings: CameraSettings;
 }
 
-const CameraSettingsForm = memo(function CameraSettingsForm({ isPending, isError, settings }: CameraSettingsFormProps) {
-  const { mutate: setLedMutation } = useSetInspectModeLed();
-
+const CameraSettingsForm = memo(function CameraSettingsForm({
+  isPending,
+  isError,
+  isLocked,
+  settings,
+}: CameraSettingsFormProps) {
   const { mutate: updateSetting, isPending: isUpdatingSetting } = useUpdateCameraSetting({
-    onSuccess: (_data, _variables) => {
+    onSuccess: () => {
       toast.success('Réglage appliqué.');
-
-      // TODO : comportement temporaire de patch pour réappliquer le temps de pose à 1/12 après chaque changement
-      // if (variables.setting === 'shutterspeed') {
-      //   setLedMutation({ value: 'ALL_LEDS', powerId: 1 });
-      // }
     },
     onError: () => {
       toast.error('Impossible de modifier ce réglage.');
@@ -44,9 +39,8 @@ const CameraSettingsForm = memo(function CameraSettingsForm({ isPending, isError
     },
   });
 
+  // Leaving the page turns the LEDs off and powers the plate off, whatever was set from the rig panel.
   useEffect(() => {
-    setLedMutation({ value: 'ALL_LEDS', powerId: 1 });
-
     const handlePageHide = (event: PageTransitionEvent) => {
       if (event.persisted) return;
       sendLeaveInspectModeOnPageExit();
@@ -58,9 +52,9 @@ const CameraSettingsForm = memo(function CameraSettingsForm({ isPending, isError
       window.removeEventListener('pagehide', handlePageHide);
       void leaveInspectMode();
     };
-  }, [setLedMutation]);
+  }, []);
 
-  const isBusy = isUpdatingSetting || isAutofocusing;
+  const isBusy = isLocked || isUpdatingSetting || isAutofocusing;
 
   return (
     <div className="flex w-1/2 flex-col gap-8 p-10">

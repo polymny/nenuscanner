@@ -6,4 +6,6 @@ export interface RigState {
     angle: number;
     moving: boolean;
   };
+  /** The rig must not be touched while an acquisition runs. */
+  runningAcquisitionId: number | null;
 }
