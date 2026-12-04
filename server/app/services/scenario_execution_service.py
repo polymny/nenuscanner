@@ -277,6 +277,10 @@ def execute_scenario(
             _pause(context, session, acquisition, gpio_leds, next_step_index=step.step_index + 1)
 
         if _is_end_of_pose_block(step) and acquisition.automatic_pose_change:
+            # No light while the plate turns and settles: the LEDs would only heat up. The next step switches its LED
+            # back on.
+            gpio_leds.off()
+            led_state = _LedState()
             plate.turn_increment(acquisition.effective_turntable_increment.raw_value)
             # Lets the plate and the artifact stop swinging before the next shot. None after the last pose: the plate
             # only goes back to its start.
