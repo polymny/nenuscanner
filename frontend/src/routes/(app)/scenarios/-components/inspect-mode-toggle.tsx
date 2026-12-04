@@ -1,4 +1,4 @@
-import { Cctv } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useIsAcquisitionRunning } from '@/api/queries/rig.queries';
 import { cn } from '@/lib/utils';
 
@@ -26,8 +26,8 @@ const InspectModeToggle = ({ active, hidden = false, onToggle }: InspectModeTogg
       type="button"
       onClick={onToggle}
     >
-      <Cctv aria-hidden className="size-3.5 shrink-0" />
-      Inspecter
+      <Play aria-hidden className="size-3.5 shrink-0" />
+      Essayer
     </button>
   );
 };

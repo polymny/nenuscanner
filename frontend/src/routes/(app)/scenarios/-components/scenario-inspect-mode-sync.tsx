@@ -34,7 +34,7 @@ const ScenarioInspectModeSync = () => {
       return;
     }
     if (error.response?.status === 409) {
-      toast.error('Mode inspect indisponible : une acquisition est en cours.');
+      toast.error('Essai indisponible : une acquisition est en cours.');
     } else {
       toast.error(message);
     }
@@ -42,13 +42,13 @@ const ScenarioInspectModeSync = () => {
   };
 
   const { mutate: setLedMutation } = useSetInspectModeLed({
-    onError: handleInspectModeError('Impossible de contrôler les LEDs en mode inspect.'),
+    onError: handleInspectModeError('Impossible d’allumer la LED pour l’essai.'),
   });
   const { mutate: setShutterSpeedMutation } = useSetInspectModeShutterSpeed({
-    onError: handleInspectModeError("Impossible d'appliquer le temps de pose en mode inspect."),
+    onError: handleInspectModeError('Impossible d’appliquer le temps de pose pour l’essai.'),
   });
   const { mutate: turnPoseMutation } = useTurnInspectModePose({
-    onError: handleInspectModeError('Impossible de tourner le plateau en mode inspect.'),
+    onError: handleInspectModeError('Impossible de tourner le plateau pour l’essai.'),
   });
   const { mutate: leaveMutation } = useLeaveInspectMode();
   const prevActiveInspectMode = useRef(activeInspectMode);
