@@ -28,12 +28,13 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     restart).
   - No tooltip component: icon buttons use `title` + `aria-label`.
 - `mediamtx.yml` / `mediamtx.sh` / `mediamtx.service`: HDMI capture card (V4L2, MJPEG) → ffmpeg x264 → RTSP → WebRTC
-  player on port 8889 (path `cam`). `nenuscanner.service` and `mediamtx.service` are **user** systemd units
+  player on port 8889 (path `cam`), ffmpeg started on demand (`runOnDemand`, first frame in ~1-2 s, stopped 10 s after
+  the last reader leaves). `nenuscanner.service` and `mediamtx.service` are **user** systemd units
   (symlinked from `~/.config/systemd/user` to the repo), linger enabled; mediamtx is `PartOf` nenuscanner, so
   restarting nenuscanner restarts it too. MediaMTX is pinned to 1.18 (1.19 breaks WebRTC in Firefox).
   - Local dev (optional, the live preview just stays empty without it): `mediamtx mediamtx.local.yml` from the repo
-    root serves an ffmpeg test pattern on the same path, started on demand (`runOnDemand`) and stopped 10 s after the
-    last reader leaves. Set `MEDIAMTX_RESTART_COMMAND = None` in `config.py` (default: the `systemctl` restart).
+    root serves an ffmpeg test pattern on the same path, also on demand. Set `MEDIAMTX_RESTART_COMMAND = None` in
+    `config.py` (default: the `systemctl` restart).
 
 ## Checks
 
