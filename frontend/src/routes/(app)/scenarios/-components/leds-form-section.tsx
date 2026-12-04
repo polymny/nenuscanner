@@ -12,7 +12,7 @@ import type { LedValue } from '@/types/led.types';
 import { FormLabel } from '@/components/ui/form';
 import { Separator } from '@/components/ui/separator';
 import { LEDS_COUNT, LED_SPECIAL_VALUES, LED_VALUES } from '@/types/led.types';
-import { useGetLedPowerValues } from '@/api/queries/led-power-value.queries';
+import { useGetRelativeLedPowerValues } from '@/api/queries/relative-led-power-value.queries';
 import { cn } from '@/lib/utils';
 
 interface LedsFormSectionProps {
@@ -20,7 +20,7 @@ interface LedsFormSectionProps {
 }
 
 const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
-  const { data: powerOptions = [], isLoading } = useGetLedPowerValues();
+  const { data: powerOptions = [], isLoading } = useGetRelativeLedPowerValues();
   const { activeInspectMode, startInspectMode, clearInspectMode } = useScenarioInspectMode();
   const form = useFormContext<UpsertScenarioPayload>();
   const ledsWatch = useWatch({
@@ -30,10 +30,10 @@ const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
   const { append: appendLed, remove: removeLed } = useFieldArray({ control: form.control, name: 'leds' });
 
   const selectedByLedValue = useMemo(() => {
-    const map = new Map<string, { index: number; powerId: number }>();
+    const map = new Map<string, { index: number; relativePowerId: number }>();
     for (let i = 0; i < ledsWatch.length; i += 1) {
       const ledItem = ledsWatch[i];
-      map.set(ledItem.value, { index: i, powerId: ledItem.powerId });
+      map.set(ledItem.value, { index: i, relativePowerId: ledItem.relativePowerId });
     }
     return map;
   }, [ledsWatch]);
@@ -76,11 +76,11 @@ const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
         powerOptions={powerOptions}
         disabled={disabled}
         isSelected={selected !== undefined}
-        powerId={selected?.powerId ?? fixedPowerId ?? minPowerId}
+        relativePowerId={selected?.relativePowerId ?? fixedPowerId ?? minPowerId}
         fieldIndex={selected?.index}
         onToggle={(checked, currentPowerId) => {
           if (checked) {
-            appendLed({ value: ledValue, powerId: fixedPowerId ?? currentPowerId });
+            appendLed({ value: ledValue, relativePowerId: fixedPowerId ?? currentPowerId });
             return;
           }
           if (selected) {
@@ -110,6 +110,9 @@ const LedsFormSection = ({ disabled = false }: LedsFormSectionProps) => {
         <FormLabel>
           {isTrying ? 'Cliquez sur une LED pour l’essayer' : 'Veuillez sélectionner au moins une LED à utiliser'}
         </FormLabel>
+        <p className="text-xs text-gray-500">
+          Puissances relatives : chacune multiplie la puissance absolue de la LED, réglée dans l’onglet Caméra.
+        </p>
         <div className="flex justify-between gap-2">
           {LED_VALUES.slice(0, LEDS_COUNT).map(renderColumn)}
           <Separator className="mx-1" orientation="vertical" />

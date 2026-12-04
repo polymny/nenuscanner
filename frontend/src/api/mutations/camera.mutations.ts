@@ -26,6 +26,31 @@ export const useUpdateCameraSetting = (
   });
 };
 
+export interface AbsoluteLedPowerPayload {
+  /** 1..N */
+  index: number;
+  value: number;
+}
+
+const updateAbsoluteLedPower = async ({ index, value }: AbsoluteLedPowerPayload) => {
+  await client.put(`/camera/absolute-led-powers/${index}`, { value });
+};
+
+export const useUpdateAbsoluteLedPower = (
+  options?: UseMutationOtherOptions<void, AxiosError<ApiError>, AbsoluteLedPowerPayload>
+) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...options,
+    mutationFn: updateAbsoluteLedPower,
+    onSettled: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: cameraKeyFactory.settings() });
+      options?.onSettled?.(...args);
+    },
+  });
+};
+
 const triggerCameraAutofocus = async () => {
   await client.post('/camera/autofocus');
 };

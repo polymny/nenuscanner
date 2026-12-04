@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from .acquisition_service import running_acquisition_id
 from .camera_settings_service import get_current_camera_settings
+from ..models.relative_led_power_value import RelativeLedPowerValue
 from ... import camera, config, leds, turntable
 
 
@@ -15,7 +16,7 @@ def _assert_no_running_acquisition() -> None:
         raise AcquisitionRunningError('acquisition-running')
 
 
-def set_led_inspect_mode(session: Session, led_value: str) -> None:
+def set_led_inspect_mode(session: Session, led_value: str, relative_power_id: int | None) -> None:
     _assert_no_running_acquisition()
     # if config.CAMERA == 'real':
     #     camera_settings = get_current_camera_settings(session)
@@ -35,8 +36,11 @@ def set_led_inspect_mode(session: Session, led_value: str) -> None:
     if led_value == 'NO_LED':
         return
 
+    # Like in an acquisition: absolute × relative power. A LED outside the scenario has no relative power yet.
+    relative = session.get(RelativeLedPowerValue, relative_power_id) if relative_power_id is not None else None
+    absolute = get_current_camera_settings(session).absolute_led_power(int(led_value))
     led_uuid = int(config.LEDS_UUIDS[int(led_value) - 1])
-    gpio_leds.get_by_uuid(led_uuid).on()
+    gpio_leds.get_by_uuid(led_uuid).set_power(absolute * (relative.value if relative is not None else 1.0))
 
 
 def set_shutter_speed_inspect_mode(session: Session, relative_value: float) -> None:

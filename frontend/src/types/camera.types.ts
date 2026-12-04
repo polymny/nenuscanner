@@ -18,4 +18,6 @@ export interface CameraSettings {
   currentApertureValue: number;
   isoValues: Array<number>;
   currentIsoValue: number;
+  /** Absolute power in [0, 1] of LEDs 1..N; scenarios give relative powers. */
+  absoluteLedPowers: Array<number>;
 }

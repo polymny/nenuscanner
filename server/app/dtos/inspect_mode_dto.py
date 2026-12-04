@@ -9,8 +9,8 @@ class InspectModeLedSchema(Schema):
         ordered = True
 
     value = fields.String(required=True, validate=validate.OneOf(LED_VALUES))
-    # Not applied to the hardware yet (LEDs are switched fully on), and absent for an LED outside the scenario.
-    powerId = fields.Integer(load_default=None, validate=validate.Range(min=1))
+    # Absent for a LED outside the scenario (editable scenario): it is then tried at its absolute power.
+    relativePowerId = fields.Integer(load_default=None, validate=validate.Range(min=1))
 
 
 class InspectModeShutterSpeedSchema(Schema):

@@ -47,7 +47,7 @@ export interface AcquisitionImage {
   acquisitionId: number;
   poseIndex: number;
   ledValue: LedValue | null;
-  ledPower: number | null;
+  ledPowerRelative: number | null;
   shutterSpeedRelative: number | null;
 }
 
@@ -70,7 +70,7 @@ export interface ScenarioProgressEvent {
   ledIndex: number;
   ledTotal: number;
   ledValue: LedValue;
-  ledPower: number;
+  ledPowerRelative: number;
   shutterSpeedIndex: number;
   shutterSpeedTotal: number;
   shutterSpeedRelative: number;

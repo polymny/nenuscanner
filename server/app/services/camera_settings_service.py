@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from ..constants.leds import LEDS_COUNT
+from ..models.absolute_led_power import AbsoluteLedPower
 from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from ..models.aperture_value import ApertureValue
 from ..models.camera_settings import CameraSettings
@@ -38,7 +40,11 @@ def _get_or_create_current(session: Session) -> CameraSettings:
     if current is not None:
         return current
 
-    current = CameraSettings(**_current_ids_from_camera(session), is_current=True)
+    current = CameraSettings(
+        **_current_ids_from_camera(session),
+        is_current=True,
+        absolute_led_powers=[AbsoluteLedPower(led_index=index, value=1.0) for index in range(1, LEDS_COUNT + 1)],
+    )
     session.add(current)
     session.flush()
     return current
@@ -64,6 +70,7 @@ def get_camera_settings(session: Session) -> dict:
             for row in session.query(AbsoluteShutterSpeedValue).order_by(AbsoluteShutterSpeedValue.id.asc()).all()
         ],
         'currentShutterSpeedValue': float(current.absolute_shutter_speed_value.value),
+        'absoluteLedPowers': [power.value for power in current.absolute_led_powers],
     }
 
 
@@ -76,6 +83,12 @@ def persist_current_camera_settings(session: Session) -> None:
     current.absolute_shutter_speed_value_id = ids['absolute_shutter_speed_value_id']
 
 
+def set_absolute_led_power(session: Session, led_index: int, value: float) -> None:
+    """Sets the absolute power of LED `led_index` (1..N) in the current settings."""
+    current = _get_or_create_current(session)
+    next(power for power in current.absolute_led_powers if power.led_index == led_index).value = value
+
+
 def snapshot_current_camera_settings(session: Session) -> CameraSettings:
     """Duplique la ligne courante pour figer les réglages d'une acquisition."""
     current = _get_or_create_current(session)
@@ -84,6 +97,9 @@ def snapshot_current_camera_settings(session: Session) -> CameraSettings:
         iso_value_id=current.iso_value_id,
         absolute_shutter_speed_value_id=current.absolute_shutter_speed_value_id,
         is_current=False,
+        absolute_led_powers=[
+            AbsoluteLedPower(led_index=power.led_index, value=power.value) for power in current.absolute_led_powers
+        ],
     )
     session.add(snapshot)
     session.flush()

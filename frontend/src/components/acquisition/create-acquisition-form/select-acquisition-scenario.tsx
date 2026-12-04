@@ -106,9 +106,13 @@ const SelectAcquisitionScenario = ({
                                 isCalibration
                                   ? (compatibility ??
                                     (isSelected
-                                      ? { sameLedPowerValues: true, sameShutterSpeeds: true, samePosesCount: true }
+                                      ? {
+                                          sameRelativeLedPowerValues: true,
+                                          sameShutterSpeeds: true,
+                                          samePosesCount: true,
+                                        }
                                       : {
-                                          sameLedPowerValues: false,
+                                          sameRelativeLedPowerValues: false,
                                           sameShutterSpeeds: false,
                                           samePosesCount: false,
                                         }))

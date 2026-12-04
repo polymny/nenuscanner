@@ -23,7 +23,7 @@ export default function AcquisitionImageCard({ image, poseTotal }: AcquisitionIm
             index: image.poseIndex,
             total: poseTotal,
           }}
-          led={{ value: image.ledValue, power: image.ledPower }}
+          led={{ value: image.ledValue, power: image.ledPowerRelative }}
           shutter={{ relative: image.shutterSpeedRelative }}
         />
       </div>

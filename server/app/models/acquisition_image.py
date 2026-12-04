@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .absolute_shutter_speed_value import AbsoluteShutterSpeedValue
@@ -35,6 +35,10 @@ class AcquisitionImage(Base):
         ForeignKey('absolute_shutter_speed_value.id', ondelete='RESTRICT'),
         nullable=False,
         index=True,
+    )
+    # Power applied by the LED driver (absolute × relative, quantized by the hardware); 0 for NO_LED, 1 for ALL_LEDS.
+    effective_led_power: Mapped[float] = mapped_column(
+        Float, CheckConstraint('effective_led_power >= 0 AND effective_led_power <= 1'), nullable=False
     )
 
     acquisition: Mapped[Acquisition] = relationship(back_populates='images')

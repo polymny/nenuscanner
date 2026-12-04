@@ -30,7 +30,7 @@ def acquisition_images_load_options():
     return (
         joinedload(Acquisition.images)
         .joinedload(AcquisitionImage.scenario_led)
-        .joinedload(ScenarioLED.led_power_value),
+        .joinedload(ScenarioLED.relative_led_power_value),
         joinedload(Acquisition.images)
         .joinedload(AcquisitionImage.scenario_shutter_speed)
         .joinedload(ScenarioShutterSpeed.relative_shutter_speed_value),
@@ -43,7 +43,7 @@ def acquisition_camera_settings_load_options():
 
 def acquisition_scenario_load_options():
     return (
-        joinedload(Acquisition.scenario).joinedload(Scenario.leds).joinedload(ScenarioLED.led_power_value),
+        joinedload(Acquisition.scenario).joinedload(Scenario.leds).joinedload(ScenarioLED.relative_led_power_value),
         joinedload(Acquisition.scenario)
         .joinedload(Scenario.shutter_speeds)
         .joinedload(ScenarioShutterSpeed.relative_shutter_speed_value),

@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import type { UpsertScenarioPayload } from '@/schemas/scenario.schemas';
 import type { LedValue } from '@/types/led.types';
-import type { LedPowerValueOption } from '@/types/led-power-value.types';
+import type { RelativeLedPowerValueOption } from '@/types/relative-led-power-value.types';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
@@ -10,12 +10,12 @@ import { getLedValueLabel } from '@/types/led.types';
 
 export interface LedColumnProps {
   ledValue: LedValue;
-  powerOptions: Array<LedPowerValueOption>;
+  powerOptions: Array<RelativeLedPowerValueOption>;
   disabled?: boolean;
   isSelected: boolean;
-  powerId: number;
+  relativePowerId: number;
   fieldIndex?: number;
-  onToggle: (checked: boolean, powerId: number) => void;
+  onToggle: (checked: boolean, relativePowerId: number) => void;
   /** Trial mode of the LED section: clicking the column or moving its slider tries this LED. */
   isTrying: boolean;
   isTried: boolean;
@@ -30,7 +30,7 @@ const LedColumn = ({
   powerOptions,
   disabled = false,
   isSelected,
-  powerId,
+  relativePowerId,
   fieldIndex,
   onToggle,
   isTrying,
@@ -47,13 +47,13 @@ const LedColumn = ({
     powerIndex ??
     Math.max(
       0,
-      powerOptions.findIndex((option) => option.id === powerId)
+      powerOptions.findIndex((option) => option.id === relativePowerId)
     );
   const selectedOption = powerOptions[activeIndex] ?? powerOptions[0];
 
   useEffect(() => {
-    if (isSelected) setPowerIndex(powerOptions.findIndex((option) => option.id === powerId));
-  }, [isSelected, powerId, powerOptions]);
+    if (isSelected) setPowerIndex(powerOptions.findIndex((option) => option.id === relativePowerId));
+  }, [isSelected, relativePowerId, powerOptions]);
 
   const tryIt = () => {
     if (isTrying && canTry && !isTried) onTry();
@@ -83,7 +83,7 @@ const LedColumn = ({
       <div className="flex h-40 justify-center">
         {hasSlider && (
           <Slider
-            aria-label={`Niveau : ${getLedValueLabel(ledValue)}`}
+            aria-label={`Puissance relative : ${getLedValueLabel(ledValue)}`}
             disabled={disabled}
             max={powerOptions.length - 1}
             min={0}
@@ -98,7 +98,7 @@ const LedColumn = ({
             onValueCommit={(v) => {
               const nextOption = powerOptions[v[0] ?? 0];
               if (fieldIndex === undefined) return;
-              form.setValue(`leds.${fieldIndex}.powerId`, nextOption.id, {
+              form.setValue(`leds.${fieldIndex}.relativePowerId`, nextOption.id, {
                 shouldDirty: true,
                 shouldValidate: true,
               });
@@ -106,7 +106,9 @@ const LedColumn = ({
           />
         )}
       </div>
-      <span className="h-4 text-xs text-gray-500">{hasSlider ? Number(selectedOption.value).toFixed(1) : ''}</span>
+      <span className="h-4 text-xs text-gray-500">
+        {hasSlider ? `×${Number(selectedOption.value).toFixed(1)}` : ''}
+      </span>
 
       {/* The switch edits the scenario, even while trying: it must not also try the LED. */}
       <span onClick={(event) => event.stopPropagation()}>
@@ -129,7 +131,7 @@ export default memo(
     prev.powerOptions === next.powerOptions &&
     prev.disabled === next.disabled &&
     prev.isSelected === next.isSelected &&
-    prev.powerId === next.powerId &&
+    prev.relativePowerId === next.relativePowerId &&
     prev.fieldIndex === next.fieldIndex &&
     prev.isTrying === next.isTrying &&
     prev.isTried === next.isTried &&

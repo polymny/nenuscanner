@@ -10,7 +10,7 @@ class ScenarioLEDSchema(Schema):
         ordered = True
 
     value = fields.String(required=True, validate=validate.OneOf(LED_VALUES))
-    powerId = fields.Integer(required=True, validate=validate.Range(min=1))
+    relativePowerId = fields.Integer(required=True, validate=validate.Range(min=1))
 
 
 class ScenarioSummarySchema(Schema):
@@ -91,7 +91,7 @@ class ScenarioCompatibilitySchema(Schema):
         ordered = True
 
     id = fields.Integer(required=True)
-    sameLedPowerValues = fields.Boolean(required=True)
+    sameRelativeLedPowerValues = fields.Boolean(required=True)
     sameShutterSpeeds = fields.Boolean(required=True)
     samePosesCount = fields.Boolean(required=True)
 

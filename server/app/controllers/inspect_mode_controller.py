@@ -21,9 +21,11 @@ class InspectModeLedController(MethodView):
     def post(self, payload):
         """Allume la LED demandée en mode inspection (toutes les autres sont éteintes)."""
         try:
-            set_led_inspect_mode(db_session, payload['value'])
+            set_led_inspect_mode(db_session, payload['value'], payload['relativePowerId'])
         except AcquisitionRunningError:
             abort(409, message='acquisition-running')
+        except ValueError as error:
+            abort(400, message=str(error))
 
 
 @blp.route('/shutter-speed')

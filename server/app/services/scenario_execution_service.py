@@ -11,6 +11,7 @@ from ..constants.leds import LEDS_COUNT
 from ..models.absolute_shutter_speed_value import AbsoluteShutterSpeedValue
 from ..models.acquisition import Acquisition, AcquisitionStatus
 from ..models.acquisition_image import AcquisitionImage
+from ..models.camera_settings import CameraSettings
 from ..models.scenario import Scenario, ScenarioLED, ScenarioShutterSpeed
 from ..paths import SERVER_ROOT
 from ... import camera, config, leds, turntable
@@ -24,6 +25,7 @@ class AcquisitionPaused(Exception):
 class _LedState:
     current_led_uuid: int | None = None
     all_leds: bool = False
+    applied_power: float = 0.0
 
 
 def _led_index_to_uuid(led_index: int) -> int:
@@ -32,28 +34,34 @@ def _led_index_to_uuid(led_index: int) -> int:
     return int(config.LEDS_UUIDS[led_index - 1])
 
 
-def _apply_led_value(gpio_leds: leds.Leds, led_value: str, state: _LedState) -> None:
+def _apply_led_value(
+    gpio_leds: leds.Leds, led: ScenarioLED, camera_settings: CameraSettings, state: _LedState
+) -> float:
     """
-    Applique la valeur LED du scénario au matériel, avec un minimum de commutations.
+    Applique la LED du scénario au matériel, avec un minimum de commutations, et renvoie la puissance appliquée.
 
     `led_value` est soit :
     - 'NO_LED' (tout éteindre)
     - 'ALL_LEDS' (tout allumer)
-    - un index numérique '1'..'N' (index dans config.LEDS_UUIDS)
+    - un index numérique '1'..'N' (index dans config.LEDS_UUIDS), à la puissance absolue × relative
     """
+    led_value = led.led_value
     if led_value == 'NO_LED':
         if state.all_leds or state.current_led_uuid is not None:
             gpio_leds.off()
             state.current_led_uuid = None
             state.all_leds = False
-        return
+        state.applied_power = 0.0
+        return state.applied_power
 
     if led_value == 'ALL_LEDS':
+        # The hardware cannot dim all LEDs at once.
         if not state.all_leds:
             gpio_leds.on()
             state.current_led_uuid = None
             state.all_leds = True
-        return
+        state.applied_power = 1.0
+        return state.applied_power
 
     next_led_uuid = _led_index_to_uuid(int(led_value))
 
@@ -64,8 +72,10 @@ def _apply_led_value(gpio_leds: leds.Leds, led_value: str, state: _LedState) -> 
     if next_led_uuid != state.current_led_uuid:
         if state.current_led_uuid is not None:
             gpio_leds.get_by_uuid(state.current_led_uuid).off()
-        gpio_leds.get_by_uuid(next_led_uuid).on()
+        requested = camera_settings.absolute_led_power(int(led_value)) * float(led.relative_led_power_value.value)
+        state.applied_power = gpio_leds.get_by_uuid(next_led_uuid).set_power(requested)
         state.current_led_uuid = next_led_uuid
+    return state.applied_power
 
 
 @dataclass(frozen=True)
@@ -139,7 +149,7 @@ def _scenario_progress_payload(step: ScenarioCaptureStep) -> dict:
         'ledIndex': step.led_index,
         'ledTotal': step.led_total,
         'ledValue': step.led.led_value,
-        'ledPower': step.led.led_power_value.value,
+        'ledPowerRelative': step.led.relative_led_power_value.value,
         'shutterSpeedIndex': step.shutter_speed_index,
         'shutterSpeedTotal': step.shutter_speed_total,
         'shutterSpeedRelative': step.shutter_speed.relative_shutter_speed_value.value,
@@ -194,7 +204,7 @@ def execute_scenario(
     scenario = (
         session.query(Scenario)
         .options(
-            joinedload(Scenario.leds).joinedload(ScenarioLED.led_power_value),
+            joinedload(Scenario.leds).joinedload(ScenarioLED.relative_led_power_value),
             joinedload(Scenario.shutter_speeds).joinedload(ScenarioShutterSpeed.relative_shutter_speed_value),
         )
         .filter(Scenario.id == acquisition.scenario_id)
@@ -233,7 +243,7 @@ def execute_scenario(
         if context.is_pause_requested():
             _pause(context, session, acquisition, gpio_leds, next_step_index=step.step_index)
 
-        _apply_led_value(gpio_leds, step.led.led_value, led_state)
+        led_power = _apply_led_value(gpio_leds, step.led, acquisition.camera_settings, led_state)
 
         base = f'image-r{step.pose_index}-l{step.led.id}-s{step.shutter_speed.id}-{step.step_index:04d}'
         preview_relative_path = image_relative_path(acquisition_id, f'{base}.jpg')
@@ -268,6 +278,7 @@ def execute_scenario(
             scenario_shutter_speed_id=step.shutter_speed.id,
             scenario_led_id=step.led.id,
             effective_shutter_speed_value_id=nearest_shutter.id,
+            effective_led_power=led_power,
         )
         session.add(image)
         session.flush()

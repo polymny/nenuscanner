@@ -22,7 +22,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 
 export interface CompatibilityCriteria {
-  sameLedPowerValues: boolean;
+  sameRelativeLedPowerValues: boolean;
   sameShutterSpeeds: boolean;
   samePosesCount: boolean;
 }
@@ -32,7 +32,7 @@ export function matchesCompatibilityCriteria(
   criteria: CompatibilityCriteria
 ): boolean {
   return (
-    (!criteria.sameLedPowerValues || compatibility.sameLedPowerValues) &&
+    (!criteria.sameRelativeLedPowerValues || compatibility.sameRelativeLedPowerValues) &&
     (!criteria.sameShutterSpeeds || compatibility.sameShutterSpeeds) &&
     (!criteria.samePosesCount || compatibility.samePosesCount)
   );
@@ -48,7 +48,7 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
   const selectedScenarioId = form.watch('scenarioId');
 
   const [compatibilityCriteria, setCompatibilityCriteria] = useState<CompatibilityCriteria>({
-    sameLedPowerValues: true,
+    sameRelativeLedPowerValues: true,
     sameShutterSpeeds: true,
     samePosesCount: true,
   });
@@ -101,10 +101,10 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
             </div>
             <div className="flex w-full flex-row items-center gap-2">
               <Switch
-                checked={compatibilityCriteria.sameLedPowerValues}
+                checked={compatibilityCriteria.sameRelativeLedPowerValues}
                 className="data-[state=checked]:bg-success-500"
                 onCheckedChange={(checked) => {
-                  setCompatibilityCriteria((current) => ({ ...current, sameLedPowerValues: checked }));
+                  setCompatibilityCriteria((current) => ({ ...current, sameRelativeLedPowerValues: checked }));
                 }}
               />
               <span className="inline-flex items-center gap-1 text-sm font-medium text-gray-700">
@@ -166,9 +166,9 @@ const SelectAcquisitionCalibration = ({ setOpen, setCurrentStep }: SelectAcquisi
                       {filteredCalibrations.map((calibration) => {
                         const isExactMatch = calibration.scenario.id === selectedScenarioId;
                         const compatibility = isExactMatch
-                          ? { sameLedPowerValues: true, sameShutterSpeeds: true, samePosesCount: true }
+                          ? { sameRelativeLedPowerValues: true, sameShutterSpeeds: true, samePosesCount: true }
                           : (compatibilityByScenarioId.get(calibration.scenario.id) ?? {
-                              sameLedPowerValues: false,
+                              sameRelativeLedPowerValues: false,
                               sameShutterSpeeds: false,
                               samePosesCount: false,
                             });

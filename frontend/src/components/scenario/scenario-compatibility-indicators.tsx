@@ -34,7 +34,7 @@ export default function ScenarioCompatibilityIndicators({
 }: ScenarioCompatibilityIndicatorsProps) {
   return (
     <div className={cn('flex items-center gap-0.5', className)}>
-      <CompatibilityIndicator matches={compatibility.sameLedPowerValues} title="Mêmes puissances de LED">
+      <CompatibilityIndicator matches={compatibility.sameRelativeLedPowerValues} title="Mêmes puissances de LED">
         <ScenarioLedIcon ledValue="1" />
       </CompatibilityIndicator>
       <CompatibilityIndicator matches={compatibility.sameShutterSpeeds} title="Mêmes temps de pose">

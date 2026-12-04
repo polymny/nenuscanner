@@ -57,7 +57,7 @@ const ScenarioInspectModeSync = () => {
     const ledValue = parseLedValueFromInspectModeTarget(activeInspectMode);
     if (ledValue) {
       // Unselected LEDs can be tried too (editable scenario): they have no level in the form.
-      setLedMutation({ value: ledValue, powerId: leds.find((led) => led.value === ledValue)?.powerId });
+      setLedMutation({ value: ledValue, relativePowerId: leds.find((led) => led.value === ledValue)?.relativePowerId });
       return;
     }
     if (activeInspectMode === 'shutter-speeds') {

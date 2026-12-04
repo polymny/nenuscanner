@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .led_power_value import LedPowerValue
+from .relative_led_power_value import RelativeLedPowerValue
 from .relative_shutter_speed_value import RelativeShutterSpeedValue
 from ...db import Base
 
@@ -60,19 +60,19 @@ class ScenarioLED(Base):
         index=True,
     )
     led_value: Mapped[str] = mapped_column(String(255), nullable=False)
-    led_power_value_id: Mapped[int] = mapped_column(
-        ForeignKey('led_power_value.id', ondelete='RESTRICT'),
+    relative_led_power_value_id: Mapped[int] = mapped_column(
+        ForeignKey('relative_led_power_value.id', ondelete='RESTRICT'),
         nullable=False,
         index=True,
     )
 
     scenario: Mapped[Scenario] = relationship(back_populates='leds')
-    led_power_value: Mapped[LedPowerValue] = relationship()
+    relative_led_power_value: Mapped[RelativeLedPowerValue] = relationship()
 
     def __repr__(self) -> str:
         return (
             f'ScenarioLED(id={self.id!r}, scenario_id={self.scenario_id!r}, '
-            f'led_value={self.led_value!r}, led_power_value_id={self.led_power_value_id!r})'
+            f'led_value={self.led_value!r}, relative_led_power_value_id={self.relative_led_power_value_id!r})'
         )
 
 

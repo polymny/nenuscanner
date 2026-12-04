@@ -57,7 +57,7 @@ class AcquisitionImageReadSchema(Schema):
     acquisitionId = fields.Integer(required=True)
     poseIndex = fields.Integer(required=True)
     ledValue = fields.String(required=True, allow_none=True)
-    ledPower = fields.Float(required=True, allow_none=True)
+    ledPowerRelative = fields.Float(required=True, allow_none=True)
     shutterSpeedRelative = fields.Float(required=True, allow_none=True)
 
 

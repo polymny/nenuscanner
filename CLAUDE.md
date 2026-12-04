@@ -22,6 +22,14 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
     from the turns made since the server started (no encoder). `/rig` serves the state and drives the rig directly
     (rig panel on the camera page). LEDs are one, all or none, like in scenarios: switching one on switches the
     others off.
+  - Exposure model, the same for shutter speeds and LED powers: absolute values in the camera settings (camera page:
+    `absolute_shutter_speed_value`, `absolute_led_power`, one row per LED, always) × relative values in the scenario
+    (`relative_shutter_speed_value`, `relative_led_power_value`). Camera settings are copied for each acquisition, so
+    it keeps its absolute values. What the hardware actually applied is stored per image
+    (`effective_shutter_speed_value`, `effective_led_power`) and is what the archive exports: the LED driver's
+    `set_power()` returns the applied power (full power on GPIO until the digital potentiometer arrives; the dummy
+    quantizes on 256 steps). "Toutes" and "Aucune" have fixed relative powers 1 and 0 and no absolute power (the
+    hardware cannot dim all LEDs).
   - Running acquisition: `acquisition_service.running_acquisition_id()`, in memory, set by the acquisition thread.
     Use it, not the RUNNING status in DB, to know whether the rig is busy: `/rig`, the inspect mode and the camera
     page lock themselves while it is set, and leaving a page must not switch the LEDs off. At startup, acquisitions

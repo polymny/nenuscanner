@@ -39,6 +39,12 @@ class GpioLed:
     def off(self):
         self.set_value(0)
 
+    def set_power(self, power: float) -> float:
+        """Lights the LED at `power` in [0, 1] and returns the power actually applied, which images record."""
+        # No dimming hardware until the digital potentiometer arrives: any power lights the LED fully.
+        self.on()
+        return 1.0
+
     def __str__(self):
         return f'LED{self.gpio_pin:02}'
 
@@ -77,6 +83,11 @@ class DummyLed:
 
     def off(self):
         self.value = 0
+
+    def set_power(self, power: float) -> float:
+        # Mimics the expected digital potentiometer (256 steps), so that applied powers differ from requested ones.
+        self.value = round(power * 255) / 255
+        return self.value
 
     def __str__(self):
         return f'LED{self.gpio_pin:02}'

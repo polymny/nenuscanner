@@ -1,7 +1,7 @@
 from marshmallow import Schema, fields
 
 
-class LedPowerValueReadSchema(Schema):
+class RelativeLedPowerValueReadSchema(Schema):
     class Meta:
         ordered = True
 

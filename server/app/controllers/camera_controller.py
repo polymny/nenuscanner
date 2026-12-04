@@ -5,12 +5,20 @@ from datetime import datetime
 from flask.views import MethodView
 from flask_smorest import Blueprint, abort
 
-from ..dtos.camera_dto import CameraFocusAreaUpdateSchema, CameraSettingsSchema, CameraSettingUpdateSchema
+from ..constants.leds import LEDS_COUNT
+from ..dtos.camera_dto import (
+    CameraAbsoluteLedPowerUpdateSchema,
+    CameraFocusAreaUpdateSchema,
+    CameraSettingsSchema,
+    CameraSettingUpdateSchema,
+)
 from ..paths import SERVER_ROOT
+from ..services.acquisition_service import running_acquisition_id
 from ..services.camera_settings_service import (
     get_camera_settings,
     persist_current_camera_settings,
     refresh_available_camera_values,
+    set_absolute_led_power,
 )
 from ... import camera, config
 from ...db import db_session
@@ -45,6 +53,24 @@ class CameraSettingsController(MethodView):
         except Exception:
             db_session.rollback()
             raise
+
+
+@blp.route('/absolute-led-powers/<int:index>')
+class CameraAbsoluteLedPowerController(MethodView):
+    @blp.arguments(CameraAbsoluteLedPowerUpdateSchema)
+    @blp.response(204)
+    def put(self, payload, index):
+        """Règle la puissance absolue de la LED n° `index` (1..N), que multiplie la puissance relative des scénarios."""
+        if running_acquisition_id() is not None:
+            abort(409, message='acquisition-running')
+        if not 1 <= index <= LEDS_COUNT:
+            abort(404, message='led-not-found')
+        try:
+            set_absolute_led_power(db_session, index, payload['value'])
+            db_session.commit()
+        except ValueError as error:
+            db_session.rollback()
+            abort(400, message=str(error))
 
 
 @blp.route('/change')

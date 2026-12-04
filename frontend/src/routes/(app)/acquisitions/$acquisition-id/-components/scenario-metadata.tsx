@@ -57,7 +57,7 @@ export default function ScenarioMetadata({
   showProgress = false,
   className,
 }: ScenarioMetadataProps) {
-  const ledPower =
+  const ledPowerRelative =
     led?.value && led.value !== 'NO_LED' && led.power !== null ? `${Math.round(led.power * 100)} %` : undefined;
 
   const hasMultiplePoses = (pose?.total ?? 1) > 1;
@@ -80,7 +80,7 @@ export default function ScenarioMetadata({
           title="LED"
           progress={showProgress ? step(led.index, led.total) : undefined}
           value={led.value ? getLedValueLabel(led.value) : '—'}
-          detail={ledPower}
+          detail={ledPowerRelative}
           muted={!led.value}
         />
       )}

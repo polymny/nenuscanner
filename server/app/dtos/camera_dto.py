@@ -17,6 +17,8 @@ class CameraSettingsSchema(Schema):
     currentApertureValue = fields.Float(required=True)
     isoValues = fields.List(fields.Float(), required=True)
     currentIsoValue = fields.Float(required=True)
+    # Absolute power in [0, 1] of LEDs 1..N; a scenario gives relative powers.
+    absoluteLedPowers = fields.List(fields.Float(), required=True)
 
 
 class CameraSettingUpdateSchema(Schema):
@@ -35,3 +37,10 @@ class CameraFocusAreaUpdateSchema(Schema):
 
     x = fields.Integer(required=True, validate=validate.Range(min=0, max=FOCUS_AREA_NORM_WIDTH))
     y = fields.Integer(required=True, validate=validate.Range(min=0, max=FOCUS_AREA_NORM_HEIGHT))
+
+
+class CameraAbsoluteLedPowerUpdateSchema(Schema):
+    class Meta:
+        ordered = True
+
+    value = fields.Float(required=True, validate=validate.Range(min=0, max=1))

@@ -3,7 +3,7 @@ import type { LedValue } from './led.types';
 
 export interface ScenarioLed {
   value: LedValue;
-  powerId: number;
+  relativePowerId: number;
 }
 
 export interface ScenarioSummary {
@@ -22,7 +22,7 @@ export interface Scenario extends ScenarioSummary {
 
 export interface ScenarioCompatibility {
   id: number;
-  sameLedPowerValues: boolean;
+  sameRelativeLedPowerValues: boolean;
   sameShutterSpeeds: boolean;
   samePosesCount: boolean;
 }

@@ -14,7 +14,7 @@ export const upsertScenarioSchema = vine.create(
       .array(
         vine.object({
           value: vine.enum(LED_VALUES),
-          powerId: vine.number().withoutDecimals().positive(),
+          relativePowerId: vine.number().withoutDecimals().positive(),
         })
       )
       .minLength(1),

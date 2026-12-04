@@ -210,7 +210,7 @@ def _build_acquisitions_archive(acquisitions: list[Acquisition]) -> ZipSender:
     aperture_ids: dict[int, str] = {}
     iso_ids: dict[int, str] = {}
     led_ids: dict[str, str] = {}
-    led_power_ids: dict[int, str] = {}
+    led_power_ids: dict[float, str] = {}
     rig_configuration_ids: dict[int, str] = {}
     artifact_ids: dict[int, str] = {}
     acquisition_ids: dict[int, str] = {}
@@ -321,9 +321,9 @@ def _build_acquisitions_archive(acquisitions: list[Acquisition]) -> ZipSender:
             if led is not None:
                 led_key = led_ids.setdefault(led.led_value, f'{len(led_ids) + 1:05d}')
                 descriptor['leds'][led_key] = {'value': led.led_value}
-                led_power = led.led_power_value
-                led_power_key = led_power_ids.setdefault(led_power.id, f'{len(led_power_ids) + 1:05d}')
-                led_power_percent = float(led_power.value) * 100
+                # Power applied by the LED driver for this image, like the effective shutter speed.
+                led_power_percent = round(image.effective_led_power * 100, 2)
+                led_power_key = led_power_ids.setdefault(led_power_percent, f'{len(led_power_ids) + 1:05d}')
                 led_power_value = int(led_power_percent) if led_power_percent.is_integer() else led_power_percent
                 descriptor['led_powers'][led_power_key] = {'value': led_power_value, 'unit': '%'}
 

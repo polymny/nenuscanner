@@ -21,7 +21,7 @@ export default function ScenarioProgressWidget({ progress }: ScenarioProgressWid
           index: progress.ledIndex,
           total: progress.ledTotal,
           value: progress.ledValue,
-          power: progress.ledPower,
+          power: progress.ledPowerRelative,
         }}
         shutter={{
           index: progress.shutterSpeedIndex,

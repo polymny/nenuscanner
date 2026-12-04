@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Button } from '@/components/ui/button';
 import { useUpsertScenario } from '@/api/mutations/scenario.mutations';
 import { useGetScenarios } from '@/api/queries/scenario.queries';
-import { useGetLedPowerValues } from '@/api/queries/led-power-value.queries';
+import { useGetRelativeLedPowerValues } from '@/api/queries/relative-led-power-value.queries';
 import { useGetRelativeShutterSpeedValues } from '@/api/queries/relative-shutter-speed-value.queries';
 import { RELATIVE_SHUTTER_SPEED_REFERENCE } from '@/types/relative-shutter-speed-value.types';
 import { Input } from '@/components/ui/input';
@@ -47,7 +47,7 @@ const ScenarioFormSubmitButton = ({ isUpserting }: ScenarioFormSubmitButtonProps
 const UpsertScenarioFormContent = ({ mode, scenarioId, onRequestDuplicate }: UpsertScenarioFormProps) => {
   const navigate = useNavigate();
   const { data: scenarios } = useGetScenarios();
-  const { data: powerOptions = [] } = useGetLedPowerValues();
+  const { data: powerOptions = [] } = useGetRelativeLedPowerValues();
   const { data: relativeShutterSpeedOptions = [] } = useGetRelativeShutterSpeedValues();
 
   const defaultCreateLeds = useMemo(() => {
@@ -58,7 +58,7 @@ const UpsertScenarioFormContent = ({ mode, scenarioId, onRequestDuplicate }: Ups
 
     return LED_VALUES.map((value) => ({
       value,
-      powerId: value === 'NO_LED' ? minPowerId : maxPowerId,
+      relativePowerId: value === 'NO_LED' ? minPowerId : maxPowerId,
     }));
   }, [powerOptions]);
 

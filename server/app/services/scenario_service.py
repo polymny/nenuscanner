@@ -11,7 +11,7 @@ def scenario_summary_dto(scenario: Scenario) -> dict:
     return {
         'id': scenario.id,
         'name': scenario.name,
-        'leds': [{'value': led.led_value, 'powerId': led.led_power_value_id} for led in scenario.leds],
+        'leds': [{'value': led.led_value, 'relativePowerId': led.relative_led_power_value_id} for led in scenario.leds],
         'posesCount': scenario.poses_count,
         'relativeShutterSpeedIds': [ss.relative_shutter_speed_value_id for ss in scenario.shutter_speeds],
     }
@@ -20,7 +20,10 @@ def scenario_summary_dto(scenario: Scenario) -> dict:
 def apply_scenario_payload(scenario: Scenario, payload: dict) -> None:
     scenario.name = payload['name']
 
-    scenario.leds = [ScenarioLED(led_value=led['value'], led_power_value_id=led['powerId']) for led in payload['leds']]
+    scenario.leds = [
+        ScenarioLED(led_value=led['value'], relative_led_power_value_id=led['relativePowerId'])
+        for led in payload['leds']
+    ]
     scenario.shutter_speeds = [
         ScenarioShutterSpeed(relative_shutter_speed_value_id=relative_shutter_speed_id)
         for relative_shutter_speed_id in payload['relativeShutterSpeedIds']
@@ -36,9 +39,9 @@ def scenarios_have_same_led_values(a: Scenario, b: Scenario) -> bool:
     return values_a == values_b
 
 
-def scenarios_have_same_led_power_values(a: Scenario, b: Scenario) -> bool:
-    powers_by_led_value_a = {led.led_value: led.led_power_value_id for led in a.leds}
-    powers_by_led_value_b = {led.led_value: led.led_power_value_id for led in b.leds}
+def scenarios_have_same_relative_led_power_values(a: Scenario, b: Scenario) -> bool:
+    powers_by_led_value_a = {led.led_value: led.relative_led_power_value_id for led in a.leds}
+    powers_by_led_value_b = {led.led_value: led.relative_led_power_value_id for led in b.leds}
     return powers_by_led_value_a == powers_by_led_value_b
 
 
@@ -55,7 +58,7 @@ def scenarios_have_same_poses_count(a: Scenario, b: Scenario) -> bool:
 def scenario_compatibility(reference: Scenario, other: Scenario) -> dict:
     return {
         'id': other.id,
-        'sameLedPowerValues': scenarios_have_same_led_power_values(reference, other),
+        'sameRelativeLedPowerValues': scenarios_have_same_relative_led_power_values(reference, other),
         'sameShutterSpeeds': scenarios_have_same_shutter_speeds(reference, other),
         'samePosesCount': scenarios_have_same_poses_count(reference, other),
     }
@@ -87,7 +90,8 @@ def duplicate_scenario(source: Scenario, new_name: str) -> Scenario:
     duplicated = Scenario(name=new_name, is_custom=True, poses_count=source.poses_count)
 
     duplicated.leds = [
-        ScenarioLED(led_value=led.led_value, led_power_value_id=led.led_power_value_id) for led in source.leds
+        ScenarioLED(led_value=led.led_value, relative_led_power_value_id=led.relative_led_power_value_id)
+        for led in source.leds
     ]
     duplicated.shutter_speeds = [
         ScenarioShutterSpeed(relative_shutter_speed_value_id=ss.relative_shutter_speed_value_id)
