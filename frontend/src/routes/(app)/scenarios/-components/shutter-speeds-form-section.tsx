@@ -4,7 +4,6 @@ import { useScenarioInspectMode, useScenarioInspectModeTarget } from './scenario
 import InspectModeToggle from './inspect-mode-toggle';
 import type { UpsertScenarioPayload } from '@/schemas/scenario.schemas';
 import { FormLabel } from '@/components/ui/form';
-import { Slider } from '@/components/ui/slider';
 import { cn, formatNumberAsFractionOrDecimal } from '@/lib/utils';
 import { useGetRelativeShutterSpeedValues } from '@/api/queries/relative-shutter-speed-value.queries';
 import { RELATIVE_SHUTTER_SPEED_REFERENCE } from '@/types/relative-shutter-speed-value.types';
@@ -35,13 +34,21 @@ const ShutterSpeedsFormSection = ({ disabled = false }: ShutterSpeedsFormSection
   const sortRelativeShutterSpeedIdsByValue = (ids: Array<number>) =>
     [...ids].filter((id) => valueById.has(id)).sort((a, b) => (valueById.get(a) ?? 0) - (valueById.get(b) ?? 0));
 
+  // A locked scenario can only be tried with its own shutter speeds (like its LEDs and poses, which are frozen).
+  const canTry = (id: number) => !disabled || relativeShutterSpeedIdsWatch.includes(id);
+
+  const tryShutterSpeed = (index: number) => {
+    setInspectIndex(index);
+    setShutterSpeedPreviewValue(options[index].value);
+  };
+
   useEffect(() => {
     if (isInspectMode && !prevIsInspectMode.current) {
-      setInspectIndex(referenceIndex);
-      setShutterSpeedPreviewValue(options[referenceIndex].value);
+      const firstTriable = options.findIndex((option) => canTry(option.id));
+      tryShutterSpeed(canTry(options[referenceIndex].id) || firstTriable < 0 ? referenceIndex : firstTriable);
     }
     prevIsInspectMode.current = isInspectMode;
-  }, [isInspectMode, options, referenceIndex, setShutterSpeedPreviewValue]);
+  });
 
   const toggleShutterSpeed = (id: number) => {
     if (disabled) return;
@@ -56,11 +63,15 @@ const ShutterSpeedsFormSection = ({ disabled = false }: ShutterSpeedsFormSection
       return;
     }
 
-    form.setValue('relativeShutterSpeedIds', sortRelativeShutterSpeedIdsByValue([...relativeShutterSpeedIdsWatch, id]), {
-      shouldValidate: true,
-      shouldDirty: true,
-      shouldTouch: true,
-    });
+    form.setValue(
+      'relativeShutterSpeedIds',
+      sortRelativeShutterSpeedIdsByValue([...relativeShutterSpeedIdsWatch, id]),
+      {
+        shouldValidate: true,
+        shouldDirty: true,
+        shouldTouch: true,
+      }
+    );
   };
 
   if (isLoading || options.length === 0) {
@@ -82,26 +93,15 @@ const ShutterSpeedsFormSection = ({ disabled = false }: ShutterSpeedsFormSection
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-brand-600">Gestion des temps de pose</h3>
         <div className="flex items-center gap-4">
-          {isInspectMode && (
-            <Slider
-              className="w-[200px]"
-              rangeBgColor="bg-warning-500"
-              max={options.length - 1}
-              min={0}
-              step={1}
-              value={[inspectIndex]}
-              onValueChange={(v) => setInspectIndex(v[0] ?? referenceIndex)}
-              onValueCommit={(v) => {
-                const option = options[v[0] ?? referenceIndex];
-                setShutterSpeedPreviewValue(option.value);
-              }}
-            />
-          )}
           <InspectModeToggle active={isInspectMode} onToggle={toggleInspectMode} />
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <FormLabel>Veuillez sélectionner au moins un temps de pose</FormLabel>
+        <FormLabel>
+          {isInspectMode
+            ? 'Cliquez sur un temps de pose pour l’essayer'
+            : 'Veuillez sélectionner au moins un temps de pose'}
+        </FormLabel>
         <div
           className="flex overflow-hidden rounded-xl border border-gray-200"
           role="group"
@@ -127,9 +127,10 @@ const ShutterSpeedsFormSection = ({ disabled = false }: ShutterSpeedsFormSection
                   !isInspectPreview && isSelected && 'bg-brand-600 text-white',
                   !isInspectPreview && !isSelected && 'bg-white text-gray-600 hover:bg-gray-100'
                 )}
-                disabled={disabled}
+                // While trying, a click applies the shutter speed to the camera instead of editing the scenario.
+                disabled={isInspectMode ? !canTry(option.id) : disabled}
                 type="button"
-                onClick={() => toggleShutterSpeed(option.id)}
+                onClick={() => (isInspectMode ? tryShutterSpeed(index) : toggleShutterSpeed(option.id))}
               >
                 {formatNumberAsFractionOrDecimal(option.value)}
               </button>

@@ -58,7 +58,6 @@ const PosesFormSection = ({ disabled = false }: PosesFormSectionProps) => {
                   step={1}
                   value={[field.value]}
                   disabled={disabled}
-                  rangeBgColor={isInspectMode ? 'bg-warning-500' : undefined}
                   onValueChange={(v) => field.onChange(v[0] ?? 1)}
                 />
               </FormControl>
