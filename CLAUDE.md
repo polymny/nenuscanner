@@ -7,7 +7,8 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
 ## Layout
 
 - `server/`: Flask + flask-smorest + SQLAlchemy (SQLite), Poetry. `app/{controllers,dtos,models,services}`.
-  Served by waitress (`server/__main__.py`, port from `FLASK_RUN_PORT`, default 8000). API docs at `/swagger-ui`.
+  Served by waitress (`server/__main__.py`, port from `FLASK_RUN_PORT`, default 5000 like `flask run`). API docs at
+  `/swagger-ui`.
   - `server/config.py` is gitignored: copy `config.local.py` (dummy camera, no GPIO) for dev. **The Pi has its own
     `config.py`, which differs from `config.darkroom.py`: never overwrite it.**
   - No DB migrations: `poetry run db_init` only runs `create_all`. A new column on an existing table needs a manual
@@ -29,7 +30,10 @@ acquisition; calibrations are acquisitions without artifact. The UI is in French
 - `mediamtx.yml` / `mediamtx.sh` / `mediamtx.service`: HDMI capture card (V4L2, MJPEG) → ffmpeg x264 → RTSP → WebRTC
   player on port 8889 (path `cam`). `nenuscanner.service` and `mediamtx.service` are **user** systemd units
   (symlinked from `~/.config/systemd/user` to the repo), linger enabled; mediamtx is `PartOf` nenuscanner, so
-  restarting nenuscanner restarts it too.
+  restarting nenuscanner restarts it too. MediaMTX is pinned to 1.18 (1.19 breaks WebRTC in Firefox).
+  - Local dev (optional, the live preview just stays empty without it): `mediamtx mediamtx.local.yml` from the repo
+    root serves an ffmpeg test pattern on the same path, started on demand (`runOnDemand`) and stopped 10 s after the
+    last reader leaves. Set `MEDIAMTX_RESTART_COMMAND = None` in `config.py` (default: the `systemctl` restart).
 
 ## Checks
 
@@ -86,7 +90,8 @@ cd frontend && npm run dev   # http://localhost:3000
 ```
 
 In dev, `environment.ts` targets `127.0.0.1:5000` (API) and `127.0.0.1:8889` (MediaMTX); the API has CORS enabled.
-**Everything hits real data**: downloads can be tens of GB, deletions are real.
+**Everything hits real data**: downloads can be tens of GB, deletions are real. The tunnel and a local backend (dummy
+hardware, local DB) both use port 5000: run one or the other.
 
 Backend changes cannot be tested locally with real data: temporarily copy the changed files into the Pi's checkout
 (`scp`), restart the service, test, then `git restore` them before the real `git pull`.

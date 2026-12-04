@@ -1,0 +1,16 @@
+# Local dev stream: a test pattern instead of the HDMI capture card (see mediamtx.yml on the Pi).
+# Run from the repo root: mediamtx mediamtx.local.yml. Unset keys keep MediaMTX defaults (WebRTC player on :8889).
+
+rtspTransports: [tcp]
+rtmp: false
+hls: false
+srt: false
+
+paths:
+  cam:
+    # ffmpeg only runs while someone watches, and stops runOnDemandCloseAfter (10 s) after the last reader leaves.
+    runOnDemand: >
+      ffmpeg -hide_banner -loglevel warning -re
+      -f lavfi -i testsrc2=size=640x360:rate=15
+      -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 15
+      -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:$RTSP_PORT/$MTX_PATH

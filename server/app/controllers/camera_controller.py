@@ -12,7 +12,7 @@ from ..services.camera_settings_service import (
     persist_current_camera_settings,
     refresh_available_camera_values,
 )
-from ... import camera
+from ... import camera, config
 from ...db import db_session
 
 logger = logging.getLogger(__name__)
@@ -132,10 +132,12 @@ class CameraRestartStreamController(MethodView):
     @blp.response(204)
     def post(self):
         """Redémarre MediaMTX, qui diffuse le flux live de la caméra."""
+        # None in local dev, where MediaMTX is not a systemd unit (the default keeps the Pi's config.py unchanged).
+        command = getattr(config, 'MEDIAMTX_RESTART_COMMAND', ['systemctl', '--user', 'restart', 'mediamtx'])
+        if command is None:
+            return
         try:
-            result = subprocess.run(
-                ['systemctl', '--user', 'restart', 'mediamtx'], capture_output=True, text=True, timeout=30
-            )
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as error:
             logger.error('MediaMTX restart failed: %s', error)
             abort(500, message='stream-restart-failed')

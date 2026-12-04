@@ -10,3 +10,5 @@ CAMERA = 'dummy'
 CAMERA_RAW_EXTENSION = 'nef'
 # Largeur du repère AF Nikon (changeafarea), capteur FX 3:2.
 CAMERA_FOCUS_AREA_WIDTH = 8256
+# MediaMTX runs by hand in dev (mediamtx.local.yml), not as a systemd unit: restarting the stream is a no-op.
+MEDIAMTX_RESTART_COMMAND = None

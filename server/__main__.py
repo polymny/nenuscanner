@@ -8,7 +8,7 @@ from . import app
 
 
 def main():
-    port = os.environ.get('FLASK_RUN_PORT', 8000)
+    port = os.environ.get('FLASK_RUN_PORT', 5000)
     print(f'Starting server on port {port}')
     serve(app, listen=f'*:{port}')
 
